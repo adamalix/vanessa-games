@@ -1,274 +1,252 @@
-import Dependencies
 import SharedGameEngine
 import SwiftUI
 
 struct ContentView: View {
-    @State private var gameEngine: ClausyGameEngine
-    @State private var leftPressed = false
-    @State private var rightPressed = false
-    @State private var leftTimer: (any GameTimer)?
-    @State private var rightTimer: (any GameTimer)?
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("clausy.music") private var music = true
+    @AppStorage("clausy.sound") private var sound = true
+    @State private var game: ClausyGameEngine
+    @State private var clock = DisplayClock()
+    @State private var audio = GardenAudio()
+    @GestureState private var dragging = false
+    private let animated: Bool
 
-    @Dependency(\.timerService) var timerService
-
-    // Default initializer for production use
-    init() {
-        self._gameEngine = State(initialValue: ClausyGameEngine())
-    }
-
-    // Test initializer that accepts a custom game engine
-    init(gameEngine: ClausyGameEngine) {
-        self._gameEngine = State(initialValue: gameEngine)
+    init(gameEngine: ClausyGameEngine? = nil) {
+        _game = State(initialValue: gameEngine ?? ClausyGameEngine())
+        animated = gameEngine == nil
     }
 
     var body: some View {
-        GeometryReader { _ in
-            ZStack {
-                // Game Canvas
-                Canvas { context, size in
-                    drawGame(context: context, size: size)
-                }
-                .background(.cyan.opacity(0.3))
-                .onAppear {
-                    gameEngine.startGame()
-                }
-                .onDisappear {
-                    gameEngine.stopGame()
-                }
-
-                // Win Screen Overlay
-                if gameEngine.gameWon {
-                    VStack {
-                        Text("🌈")
-                            .font(.system(size: 100))
-                        Text("You Win!")
-                            .font(.system(size: 48, weight: .bold))
-                            .foregroundColor(.yellow)
-                        Button("Play Again") {
-                            gameEngine.resetGame()
-                        }
-                        .font(.title2)
-                        .padding()
-                        .background(.blue)
-                        .foregroundColor(.white)
-                        .cornerRadius(10)
+        GeometryReader { safe in
+            GeometryReader { screen in
+                let board = GardenLayout(screen.size)
+                ZStack {
+                    (board.width < board.height ? GardenArt.hills : GardenArt.meadow)
+                        .resizable()
+                        .accessibilityHidden(true)
+                    GardenCanvas(board: board, game: game)
+                        .contentShape(Rectangle())
+                        .gesture(steering(on: board))
+                        .accessibilityRepresentation { pots(on: board) }
+                    controls(board, insets: safe.safeAreaInsets)
+                    if game.gameWon {
+                        Victory(board: board) { game = ClausyGameEngine() }
+                    } else {
+                        Hint(board: board, bottom: safe.safeAreaInsets.bottom, message: hint)
+                            .allowsHitTesting(false)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.black.opacity(0.7))
-                }
-
-                // Control Buttons
-                VStack {
-                    Spacer()
-                    HStack {
-                        Button(
-                            action: {},
-                            label: {
-                                Image(systemName: "arrow.left")
-                                    .font(.title)
-                                    .foregroundColor(.white)
-                            }
-                        )
-                        .frame(width: 60, height: 60)
-                        .background(.gray.opacity(0.7))
-                        .clipShape(Circle())
-                        .scaleEffect(leftPressed ? 1.2 : 1.0)
-                        .onLongPressGesture(
-                            minimumDuration: 0,
-                            maximumDistance: .infinity,
-                            perform: {},
-                            onPressingChanged: { pressing in
-                                leftPressed = pressing
-                                if pressing {
-                                    startMovingLeft()
-                                } else {
-                                    stopMovingLeft()
-                                }
-                            }
-                        )
-
-                        Spacer()
-
-                        Button(
-                            action: {},
-                            label: {
-                                Image(systemName: "arrow.right")
-                                    .font(.title)
-                                    .foregroundColor(.white)
-                            }
-                        )
-                        .frame(width: 60, height: 60)
-                        .background(.gray.opacity(0.7))
-                        .clipShape(Circle())
-                        .scaleEffect(rightPressed ? 1.2 : 1.0)
-                        .onLongPressGesture(
-                            minimumDuration: 0,
-                            maximumDistance: .infinity,
-                            perform: {},
-                            onPressingChanged: { pressing in
-                                rightPressed = pressing
-                                if pressing {
-                                    startMovingRight()
-                                } else {
-                                    stopMovingRight()
-                                }
-                            }
-                        )
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 30)
                 }
             }
+            .ignoresSafeArea()
         }
-        .navigationBarHidden(true)
         .statusBarHidden()
-    }
-
-    private func drawGame(context: GraphicsContext, size: CGSize) {
-        // Draw plants
-        for plant in gameEngine.plants {
-            drawPlant(context: context, plant: plant, size: size)
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.ink)
+        .sensoryFeedback(.impact(weight: .light), trigger: game.blooms) { old, new in new > old }
+        .task {
+            guard animated else { return }
+            await audio.load()
+            if !Task.isCancelled && phase == .active { audio.resume(music: music) }
         }
-
-        // Draw cloud
-        drawCloud(context: context, cloud: gameEngine.cloud, size: size)
-
-        // Draw rain drops
-        for rainDrop in gameEngine.rainDrops {
-            drawRainDrop(context: context, rainDrop: rainDrop, size: size)
-        }
-    }
-
-    private func drawPlant(context: GraphicsContext, plant: Plant, size: CGSize) {
-        let scaleX = size.width / 600
-        let scaleY = size.height / 800
-
-        // Draw stem
-        if plant.height > 0 {
-            let stemStart = CGPoint(x: (plant.xPos + 40) * scaleX, y: plant.yPos * scaleY)
-            let stemEnd = CGPoint(x: (plant.xPos + 40) * scaleX, y: (plant.yPos - plant.height) * scaleY)
-
-            var path = Path()
-            path.move(to: stemStart)
-            path.addLine(to: stemEnd)
-
-            context.stroke(path, with: .color(.green), lineWidth: 4)
-
-            // Draw flower petals
-            let flowerCenter = CGPoint(x: (plant.xPos + 40) * scaleX, y: (plant.yPos - plant.height) * scaleY)
-
-            for (index, gameColor) in plant.petals.enumerated() {
-                let angle = Double(index) / Double(plant.petals.count) * 2 * .pi
-                let petalX = flowerCenter.x + cos(angle) * 10 * scaleX
-                let petalY = flowerCenter.y + sin(angle) * 10 * scaleY
-
-                context.fill(
-                    Path(ellipseIn: CGRect(x: petalX - 6, y: petalY - 6, width: 12, height: 12)),
-                    with: .color(colorFromGameColor(gameColor))
-                )
-            }
-
-            // Draw flower center
-            context.fill(
-                Path(ellipseIn: CGRect(x: flowerCenter.x - 5, y: flowerCenter.y - 5, width: 10, height: 10)),
-                with: .color(.yellow)
-            )
-        }
-    }
-
-    private func drawCloud(context: GraphicsContext, cloud: Cloud, size: CGSize) {
-        let scaleX = size.width / 600
-        let scaleY = size.height / 800
-
-        let cloudCenter = CGPoint(x: cloud.xPos * scaleX, y: cloud.yPos * scaleY)
-
-        // Draw cloud main body (three circles)
-        context.fill(
-            Path(ellipseIn: CGRect(x: cloudCenter.x - 30, y: cloudCenter.y - 30, width: 60, height: 60)),
-            with: .color(.white)
-        )
-        context.fill(
-            Path(ellipseIn: CGRect(x: cloudCenter.x - 60, y: cloudCenter.y - 20, width: 60, height: 60)),
-            with: .color(.white)
-        )
-        context.fill(
-            Path(ellipseIn: CGRect(x: cloudCenter.x, y: cloudCenter.y - 20, width: 60, height: 60)),
-            with: .color(.white)
-        )
-
-        // Draw cloud eyes
-        context.fill(
-            Path(ellipseIn: CGRect(x: cloudCenter.x - 20, y: cloudCenter.y - 5, width: 10, height: 10)),
-            with: .color(.black)
-        )
-        context.fill(
-            Path(ellipseIn: CGRect(x: cloudCenter.x + 10, y: cloudCenter.y - 5, width: 10, height: 10)),
-            with: .color(.black)
-        )
-
-        // Draw cloud smile
-        var smilePath = Path()
-        smilePath.addArc(
-            center: CGPoint(x: cloudCenter.x, y: cloudCenter.y + 5),
-            radius: 10,
-            startAngle: .degrees(0),
-            endAngle: .degrees(180),
-            clockwise: false
-        )
-        context.stroke(smilePath, with: .color(.black), lineWidth: 2)
-    }
-
-    private func drawRainDrop(context: GraphicsContext, rainDrop: RainDrop, size: CGSize) {
-        let scaleX = size.width / 600
-        let scaleY = size.height / 800
-
-        context.fill(
-            Path(ellipseIn: CGRect(x: rainDrop.xPos * scaleX - 3, y: rainDrop.yPos * scaleY - 3, width: 6, height: 6)),
-            with: .color(.cyan)
-        )
-    }
-
-    private func startMovingLeft() {
-        gameEngine.moveCloudLeft()
-        Task {
-            leftTimer = await timerService.repeatingTimer(0.1) { @MainActor in
-                gameEngine.moveCloudLeft()
+        .onChange(of: phase, initial: true) { _, current in
+            guard animated else { return }
+            if current == .active {
+                audio.resume(music: music)
+                clock.start { delta in
+                    let before = game.blooms
+                    game.advance(by: delta)
+                    if game.blooms > before && sound { audio.play(game.gameWon ? .cheer : .bloom) }
+                }
+            } else {
+                stop()
             }
         }
-    }
-
-    private func stopMovingLeft() {
-        Task {
-            await leftTimer?.invalidate()
-            leftTimer = nil
+        .onDisappear { stop() }
+        .onChange(of: dragging) { _, active in
+            clock.tracking(active)
+            if !active, let selected = game.selected { game.aim(at: Double(selected)) }
         }
     }
 
-    private func startMovingRight() {
-        gameEngine.moveCloudRight()
-        Task {
-            rightTimer = await timerService.repeatingTimer(0.1) { @MainActor in
-                gameEngine.moveCloudRight()
+    private var hint: String {
+        guard let selected = game.selected else { return "Tap a pot or drag Clausy" }
+        return game.plants[selected].growth == 1 ? "Pick another sprout!" : "Watch it grow!"
+    }
+
+    @ViewBuilder private func pots(on board: GardenLayout) -> some View {
+        if !game.gameWon {
+            HStack(spacing: 0) {
+                ForEach(game.plants.indices, id: \.self) { index in
+                    Button {
+                        steer(Double(index), dragging: false)
+                    } label: {
+                        Color.clear.frame(width: board.spacing, height: max(44, board.pot * 1.25))
+                    }
+                    .accessibilityLabel("Water pot \(index + 1)")
+                    .accessibilityValue(game.plants[index].growth == 1 ? "In bloom" : "Sprout")
+                    .accessibilityAddTraits(game.selected == index ? .isSelected : [])
+                }
+            }
+            .position(x: board.width / 2, y: board.base - board.pot / 2)
+            .frame(width: board.width, height: board.height)
+        }
+    }
+
+    private func steering(on board: GardenLayout) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .updating($dragging) { _, active, _ in active = true }
+            .onChanged { event in
+                steer(board.lane(at: event.location.x), dragging: event.translation != .zero)
+            }
+            .onEnded { event in steer(board.lane(at: event.location.x), dragging: false) }
+    }
+
+    private func steer(_ lane: Double, dragging: Bool) {
+        guard !game.gameWon else { return }
+        let previous = game.selected
+        game.aim(at: lane, dragging: dragging)
+        if !dragging {
+            audio.start(music: music, sound: sound)
+            if sound && previous != game.selected { audio.play(.water) }
+        }
+    }
+
+    private func stop() {
+        clock.stop()
+        audio.pause()
+    }
+
+    private func controls(_ board: GardenLayout, insets: EdgeInsets) -> some View {
+        let size = max(44, min(board.width * 0.07, board.height * 0.072, 66))
+        let margin = max(10, board.width * 0.025)
+        return ZStack(alignment: .top) {
+            HStack(alignment: .top) {
+                GardenArt.title.resizable().scaledToFit()
+                    .frame(width: min(board.width * 0.29, board.height * 0.25, 238))
+                    .rotationEffect(.degrees(-5))
+                    .accessibilityLabel("Clausy the Cloud")
+                    .allowsHitTesting(false)
+                Spacer()
+                HStack(spacing: max(6, board.width * 0.01)) {
+                    audioButton("Music", icon: "music.note", enabled: $music, size: size)
+                    audioButton("Sound effects", icon: "speaker.wave.2.fill", enabled: $sound, size: size) {
+                        if sound { audio.play(.water) }
+                    }
+                }
+            }
+            HStack(spacing: size * 0.12) {
+                GardenArt.flowers[0].resizable().frame(width: size * 0.7, height: size * 0.7)
+                Text("\(game.blooms) / 6")
+                    .font(.system(size: size * 0.45, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+            }
+            .padding(.leading, size * 0.16)
+            .padding(.trailing, size * 0.27)
+            .frame(height: size)
+            .bubble()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(game.blooms) of 6 flowers in bloom")
+            .allowsHitTesting(false)
+        }
+        .padding(.top, max(insets.top, board.height * 0.029))
+        .padding(.leading, max(margin, insets.leading))
+        .padding(.trailing, max(margin, insets.trailing))
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func audioButton(
+        _ label: String,
+        icon: String,
+        enabled: Binding<Bool>,
+        size: Double,
+        preview: @escaping () -> Void = {}
+    ) -> some View {
+        Button {
+            enabled.wrappedValue.toggle()
+            audio.start(music: music, sound: sound)
+            preview()
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: size * 0.45, weight: .bold))
+                .opacity(enabled.wrappedValue ? 1 : 0.6)
+                .frame(width: size, height: size)
+                .overlay {
+                    if !enabled.wrappedValue {
+                        Capsule().fill(.red).frame(width: size * 0.67, height: 3).rotationEffect(.degrees(45))
+                    }
+                }
+                .bubble()
+        }
+        .accessibilityLabel(label)
+        .accessibilityValue(enabled.wrappedValue ? "On" : "Off")
+    }
+}
+
+private struct Hint: View {
+    let board: GardenLayout
+    let bottom: Double
+    let message: String
+
+    var body: some View {
+        let compact = board.height < 500
+        let size = compact ? 14 : max(16, min(board.width * 0.046, board.height * 0.03, 26))
+        Label(message, systemImage: "hand.tap.fill")
+            .font(.system(size: size, weight: .bold, design: .rounded))
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .padding(.horizontal, size)
+            .padding(.vertical, size * (compact ? 0.54 : 0.73))
+            .bubble()
+            .padding(.bottom, compact ? max(10, bottom) : max(board.height * 0.04, bottom + 10))
+            .frame(maxHeight: .infinity, alignment: .bottom)
+    }
+}
+
+private struct Victory: View {
+    let board: GardenLayout
+    let replay: () -> Void
+
+    var body: some View {
+        let size = min(board.width * 0.09, board.height * 0.06, 64)
+        VStack(spacing: 0) {
+            GardenArt.rainbow.resizable().scaledToFit().frame(width: size * (board.height < 500 ? 4 : 5))
+                .accessibilityHidden(true)
+            Text("Garden in bloom!")
+                .font(.system(size: size, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
+                .shadow(color: .ink, radius: 1, y: 3)
+                .shadow(color: .ink, radius: 2)
+                .padding(.top, -size * 0.5)
+                .padding(.bottom, size * 0.3)
+            Button(action: replay) {
+                Label("Play again", systemImage: "arrow.counterclockwise")
+                    .font(.system(size: max(18, size * 0.5), weight: .heavy, design: .rounded))
+                    .padding(.horizontal, size * 0.6)
+                    .frame(height: max(44, size * 1.25))
+                    .bubble(gold: true)
             }
         }
+        .padding(.top, board.height * (board.width < board.height ? 0.2 : 0.14))
+        .frame(maxHeight: .infinity, alignment: .top)
     }
+}
 
-    private func stopMovingRight() {
-        Task {
-            await rightTimer?.invalidate()
-            rightTimer = nil
-        }
-    }
+private extension Color {
+    static let ink = Color(red: 0.13, green: 0.22, blue: 0.46)
+}
 
-    private func colorFromGameColor(_ gameColor: GameColor) -> Color {
-        switch gameColor {
-        case .red: return .red
-        case .orange: return .orange
-        case .yellow: return .yellow
-        case .green: return .green
-        case .blue: return .blue
-        case .indigo: return .indigo
-        case .purple: return .purple
+private extension View {
+    func bubble(gold: Bool = false) -> some View {
+        let fill =
+            gold
+            ? [Color(red: 1, green: 0.95, blue: 0.51), .yellow] : [Color.white, Color(red: 0.92, green: 0.97, blue: 1)]
+        return background {
+            Capsule().fill(Color.ink.opacity(0.22)).offset(y: 6)
+            Capsule().fill(Color.ink).offset(y: 3)
+            Capsule().fill(gold ? Color.orange : Color(red: 0.75, green: 0.87, blue: 0.98))
+            Capsule().fill(LinearGradient(colors: fill, startPoint: .top, endPoint: .bottom))
+                .padding(.bottom, 5)
+            Capsule().strokeBorder(Color.ink, lineWidth: 2.5)
         }
     }
 }

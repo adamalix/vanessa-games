@@ -41,3 +41,6 @@ jobs:
 
       - name: Run Oxlint
         run: pnpm lint
+
+      - name: Test Clausy gameplay
+        run: pnpm --filter clausy-the-cloud test

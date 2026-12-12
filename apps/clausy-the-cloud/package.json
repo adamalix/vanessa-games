@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "node --test tests/game.test.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/fredoka": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

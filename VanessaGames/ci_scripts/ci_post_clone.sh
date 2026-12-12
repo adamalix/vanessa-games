@@ -12,4 +12,4 @@ eval "$(mise activate bash --shims)"
 # Navigate to VanessaGames directory and generate Xcode project
 cd "$CI_PRIMARY_REPOSITORY_PATH/VanessaGames"
 tuist install
-tuist generate --no-open
+CI=true tuist generate --no-open

@@ -1,5 +1,8 @@
 import ProjectDescription
 
+// SnapshotTesting reads its baselines beside the test source on the developer's Mac.
+let localSnapshots = !Environment.isCI
+
 let project = Project(
     name: "VanessaGames",
     settings: .settings(
@@ -53,10 +56,11 @@ let project = Project(
             destinations: .iOS,
             product: .app,
             bundleId: "com.adamalix.vanessagames.clausythecloud",
-            deploymentTargets: .iOS("26.0"),
+            deploymentTargets: .iOS("27.0"),
             infoPlist: .extendingDefault(
                 with: [
                     "CFBundleDisplayName": "Clausy the Cloud",
+                    "CADisableMinimumFrameDurationOnPhone": true,
                     "CFBundleIcons": [
                         "CFBundlePrimaryIcon": [
                             "CFBundleIconFiles": [],
@@ -87,12 +91,12 @@ let project = Project(
                     ]
                 ]
             ),
+            resources: ["../apps/clausy-the-cloud/public/garden/*"],
             buildableFolders: ["Games/ClausyTheCloud/Sources", "Games/ClausyTheCloud/Resources"],
             scripts: commonScripts(),
             dependencies: [
                 .target(name: "SharedGameEngine"),
-                .target(name: "SharedAssets"),
-                .external(name: "Dependencies")
+                .target(name: "SharedAssets")
             ]
         ),
 
@@ -115,15 +119,18 @@ let project = Project(
             destinations: .iOS,
             product: .unitTests,
             bundleId: "com.adamalix.vanessagames.clausythecloudtests",
-            deploymentTargets: .iOS("26.0"),
+            deploymentTargets: .iOS("27.0"),
             infoPlist: .default,
-            buildableFolders: ["Games/ClausyTheCloud/Tests"],
+            sources: [
+                .glob(
+                    "Games/ClausyTheCloud/Tests/**/*.swift",
+                    excluding: localSnapshots ? [] : ["Games/ClausyTheCloud/Tests/SnapshotTests/**"]
+                )
+            ],
             dependencies: [
                 .target(name: "ClausyTheCloud"),
-                .target(name: "SharedGameEngine"),
-                .external(name: "SnapshotTesting"),
-                .external(name: "Dependencies")
-            ]
+                .target(name: "SharedGameEngine")
+            ] + (localSnapshots ? [.external(name: "SnapshotTesting")] : [])
         )
     ],
     schemes: [
@@ -131,14 +138,7 @@ let project = Project(
             name: "ClausyTheCloud",
             shared: true,
             buildAction: .buildAction(targets: ["ClausyTheCloud"]),
-            testAction: .targets(
-                ["ClausyTheCloudTests"],
-                arguments: .arguments(
-                    environmentVariables: [
-                        "CI_XCODE_CLOUD": .environmentVariable(value: "$(CI_XCODE_CLOUD)", isEnabled: true)
-                    ]
-                )
-            ),
+            testAction: .targets(["ClausyTheCloudTests"]),
             runAction: .runAction(executable: "ClausyTheCloud")
         ),
         .scheme(
