@@ -1,357 +1,273 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { GardenAudio } from "./audio";
+import { Garden, layout, potCount } from "./game";
+import { media, paint } from "./garden";
 
-type Plant = {
-  x: number;
-  y: number;
-  height: number;
-  grown: boolean;
-  petals: string[];
-};
+function Icon({
+  type,
+  off = false,
+}: {
+  type: "music" | "sound" | "replay" | "hand";
+  off?: boolean;
+}) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="28"
+      height="28"
+      viewBox="0 0 32 32"
+      stroke="currentColor"
+      fill="none"
+      strokeWidth="3.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {type === "music" && (
+        <>
+          <path d="M11 24V8L26 5V21 M11 12L26 9" />
+          <ellipse cx="7.5" cy="24.5" rx="4" ry="3" fill="currentColor" />
+          <ellipse cx="22.5" cy="21.5" rx="4" ry="3" fill="currentColor" />
+        </>
+      )}
+      {type === "sound" && (
+        <>
+          <path d="M4 12H9L16 6V26L9 20H4Z" fill="currentColor" />
+          <path d="M21 12Q24 16 21 20M25 7Q33 16 25 25" />
+        </>
+      )}
+      {type === "replay" && <path d="M6 6v8h8M6 14a10.8 10.8 0 1 1 2 10" />}
+      {type === "hand" && (
+        <g strokeWidth="2.2">
+          <path
+            d="M11 19V8a2.4 2.4 0 0 1 5 0v7c1-3 5-2 5 0 2-2 5-1 5 2 3-1 4 1 4 4 0 7-5 10-10 10-5 0-8-2-10-5l-5-6q-1-5 4-3z"
+            fill="#fff"
+          />
+          <path d="M4 6 2 5M8 3 7 1M18 3 20 1M22 8 25 7M4 11 1 12" />
+        </g>
+      )}
+      {off && <path d="M4 3L29 29" stroke="#e65768" strokeWidth="4" />}
+    </svg>
+  );
+}
 
-type RainDrop = {
-  x: number;
-  y: number;
-};
-
-// Define a type for the cloud object
-type Cloud = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  speed: number;
-};
-
-const rainbowColors = ["#FF0000", "#FF7F00", "#FFFF00", "#00FF00", "#0000FF", "#4B0082", "#8B00FF"];
-
-function getRandomRainbowColor(): string {
-  return rainbowColors[Math.floor(Math.random() * rainbowColors.length)];
+function preference(name: string) {
+  try {
+    return localStorage.getItem("clausy." + name) !== "off";
+  } catch {
+    return true;
+  }
 }
 
 export default function App() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  // Add state for cloud position to allow touch controls to update UI
-  const [cloudX, setCloudX] = useState<number | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const game = useRef(new Garden());
+  const [audio] = useState(() => new GardenAudio());
+  const [music, setMusic] = useState(() => preference("music"));
+  const [sound, setSound] = useState(() => preference("sound"));
+  const [blooms, setBlooms] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [grown, setGrown] = useState<boolean[]>([]);
+  const replay = useRef<HTMLButtonElement>(null);
+  const won = blooms === potCount;
 
-  // MoveCloud functions must be defined here so they are in scope for both JSX and useEffect
-  function moveCloudLeft() {
-    setCloudX((prev) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return prev;
-      const cloudWidth = 100;
-      const speed = 10;
-      const newX = (prev !== null ? prev : canvas.width / 2) - speed;
-      return Math.max(cloudWidth / 2, Math.min(canvas.width - cloudWidth / 2, newX));
-    });
-  }
-  function moveCloudRight() {
-    setCloudX((prev) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return prev;
-      const cloudWidth = 100;
-      const speed = 10;
-      const newX = (prev !== null ? prev : canvas.width / 2) + speed;
-      return Math.max(cloudWidth / 2, Math.min(canvas.width - cloudWidth / 2, newX));
-    });
-  }
-
-  // Hold-to-move helpers
-  const leftIntervalRef = useRef<number | null>(null);
-  const rightIntervalRef = useRef<number | null>(null);
-
-  function startMovingLeft() {
-    moveCloudLeft();
-    if (leftIntervalRef.current === null) {
-      leftIntervalRef.current = window.setInterval(moveCloudLeft, 100);
+  function toggle(kind: "music" | "sound") {
+    const on = kind === "music" ? !music : !sound;
+    if (kind === "music") setMusic(on);
+    else setSound(on);
+    audio.unlock(kind === "music" ? on : music, kind === "sound" ? on : sound);
+    if (kind === "sound" && on) void audio.play("water");
+    try {
+      localStorage.setItem("clausy." + kind, on ? "on" : "off");
+    } catch {
+      /* Private browsing */
     }
   }
-
-  function stopMovingLeft() {
-    if (leftIntervalRef.current !== null) {
-      clearInterval(leftIntervalRef.current);
-      leftIntervalRef.current = null;
-    }
-  }
-
-  function startMovingRight() {
-    moveCloudRight();
-    if (rightIntervalRef.current === null) {
-      rightIntervalRef.current = window.setInterval(moveCloudRight, 100);
-    }
-  }
-
-  function stopMovingRight() {
-    if (rightIntervalRef.current !== null) {
-      clearInterval(rightIntervalRef.current);
-      rightIntervalRef.current = null;
-    }
-  }
-
-  // Persist plants across renders and effect runs
-  const plantCount = 6;
-  const plantWidth = 80;
-  // Only initialize once
-  const plantsRef = useRef<Plant[]>(
-    Array.from({ length: plantCount }, (_, i) => ({
-      x: i * (plantWidth + 10) + 30,
-      y: 800, // canvas height
-      height: 0,
-      grown: false,
-      petals: Array.from({ length: 5 }, () => getRandomRainbowColor()),
-    })),
-  );
-
-  // Use a ref for cloud position for animation, but keep setCloudX for UI updates
-  const cloudXRef = useRef<number | null>(null);
-  // Sync cloudXRef with cloudX when it changes
-  useEffect(() => {
-    cloudXRef.current = cloudX;
-  }, [cloudX]);
 
   useEffect(() => {
-    const plants = plantsRef.current;
-    const canvas = canvasRef.current!;
-    const ctx = canvas.getContext("2d")!;
-
-    let rainDrops: RainDrop[] = [];
-    let gameWon = false;
-
-    // Helper to get latest cloud object
-    function getCloud(): Cloud {
-      return {
-        x: cloudXRef.current !== null ? cloudXRef.current : canvas.width / 2,
-        y: 100,
-        width: 100,
-        height: 60,
-        speed: 5,
-      };
+    const surface = canvas.current!;
+    const ctx = surface.getContext("2d")!;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let board = layout(0, 0);
+    let scale = 0;
+    function resize() {
+      const { width, height } = surface.getBoundingClientRect();
+      board = layout(width, height);
+      scale = window.devicePixelRatio;
+      const ratio = Math.min(3, scale);
+      surface.width = Math.round(width * ratio);
+      surface.height = Math.round(height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.imageSmoothingQuality = "medium";
+      paint(ctx, board, game.current, reduced.matches);
     }
+    const observer = new ResizeObserver(resize);
+    observer.observe(surface);
+    resize();
 
-    function drawCloud(cloud: Cloud) {
-      ctx.beginPath();
-      ctx.arc(cloud.x, cloud.y, 30, Math.PI, 2 * Math.PI);
-      ctx.arc(cloud.x - 30, cloud.y + 10, 30, Math.PI, 2 * Math.PI);
-      ctx.arc(cloud.x + 30, cloud.y + 10, 30, Math.PI, 2 * Math.PI);
-      ctx.fillStyle = "white";
-      ctx.fill();
-      ctx.closePath();
-
-      ctx.beginPath();
-      ctx.arc(cloud.x - 15, cloud.y + 5, 5, 0, 2 * Math.PI);
-      ctx.arc(cloud.x + 15, cloud.y + 5, 5, 0, 2 * Math.PI);
-      ctx.fillStyle = "black";
-      ctx.fill();
-      ctx.closePath();
-
-      ctx.beginPath();
-      ctx.arc(cloud.x, cloud.y + 15, 10, 0, Math.PI);
-      ctx.strokeStyle = "black";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.closePath();
-    }
-
-    // Fix: move updateRain, update, draw, etc. to top-level of useEffect so they are in scope for gameLoop
-    function updateRain(cloud: Cloud) {
-      rainDrops.forEach((drop) => {
-        drop.y += 6;
-      });
-      rainDrops.push({
-        x: cloud.x + (Math.random() * 60 - 30),
-        y: cloud.y + 40,
-      });
-      rainDrops = rainDrops.filter((drop) => drop.y < canvas.height);
-    }
-    function update(cloud: Cloud) {
-      if (gameWon) return;
-      plants.forEach((plant) => {
-        if (!plant.grown && Math.abs(cloud.x - (plant.x + plantWidth / 2)) < plantWidth / 2) {
-          plant.height += 1;
-          if (plant.y - plant.height <= cloud.y + cloud.height / 2) {
-            plant.height = plant.y - cloud.y - cloud.height / 2;
-            plant.grown = true;
-          }
-        }
-      });
-      if (plants.every((p) => p.grown)) {
-        gameWon = true;
+    let last: number | undefined;
+    let frame: number;
+    function animate(now: number) {
+      if (scale !== window.devicePixelRatio) resize();
+      const garden = game.current;
+      const before = garden.blooms;
+      garden.advance((now - (last ?? now)) / 1000);
+      last = now;
+      if (garden.blooms !== before) {
+        setBlooms(garden.blooms);
+        setGrown(garden.plants.map((p) => p.growth === 1));
+        void audio.play(garden.won ? "cheer" : "bloom");
       }
+      paint(ctx, board, garden, reduced.matches);
+      frame = requestAnimationFrame(animate);
     }
-    function drawPlants() {
-      plants.forEach((plant) => {
-        ctx.beginPath();
-        ctx.moveTo(plant.x + plantWidth / 2, plant.y);
-        ctx.lineTo(plant.x + plantWidth / 2, plant.y - plant.height);
-        ctx.strokeStyle = "#228B22";
-        ctx.lineWidth = 4;
-        ctx.stroke();
-        ctx.closePath();
-
-        if (plant.height > 0) {
-          const centerX = plant.x + plantWidth / 2;
-          const centerY = plant.y - plant.height;
-          plant.petals.forEach((color, index) => {
-            const angle = (index / plant.petals.length) * 2 * Math.PI;
-            const petalX = centerX + Math.cos(angle) * 10;
-            const petalY = centerY + Math.sin(angle) * 10;
-            ctx.beginPath();
-            ctx.arc(petalX, petalY, 6, 0, 2 * Math.PI);
-            ctx.fillStyle = color;
-            ctx.fill();
-            ctx.closePath();
-          });
-          ctx.beginPath();
-          ctx.arc(centerX, centerY, 5, 0, 2 * Math.PI);
-          ctx.fillStyle = "yellow";
-          ctx.fill();
-          ctx.closePath();
-        }
-      });
+    function visibility() {
+      last = undefined;
+      audio.visibility(document.hidden);
+      cancelAnimationFrame(frame);
+      if (!document.hidden) frame = requestAnimationFrame(animate);
     }
-
-    function drawRain() {
-      ctx.fillStyle = "#00BFFF";
-      rainDrops.forEach((drop) => {
-        ctx.beginPath();
-        ctx.arc(drop.x, drop.y, 3, 0, 2 * Math.PI);
-        ctx.fill();
-        ctx.closePath();
-      });
-    }
-
-    function drawRainbow(cloud: Cloud) {
-      const centerX = canvas.width / 2;
-      const centerY = cloud.y + 50;
-      const radius = 200;
-
-      rainbowColors.forEach((color, i) => {
-        ctx.beginPath();
-        ctx.arc(centerX, centerY, radius - i * 10, Math.PI, 2 * Math.PI);
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 10;
-        ctx.stroke();
-        ctx.closePath();
-      });
-    }
-
-    function drawWinScreen(cloud: Cloud) {
-      drawRainbow(cloud);
-      ctx.fillStyle = "#FFD700";
-      ctx.font = "48px Arial";
-      ctx.fillText("You Win!", canvas.width / 2 - 100, canvas.height / 2);
-    }
-
-    function draw(cloud: Cloud) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawPlants();
-      drawCloud(cloud);
-      drawRain();
-
-      if (gameWon) {
-        drawWinScreen(cloud);
-      }
-    }
-
-    // Fix handleKeyDown to use getCloud() for cloud values
-    function handleKeyDown(e: KeyboardEvent) {
-      const cloud = getCloud();
-      let newX = cloud.x;
-      if (e.code === "ArrowLeft") {
-        newX -= cloud.speed;
-      } else if (e.code === "ArrowRight") {
-        newX += cloud.speed;
-      }
-      newX = Math.max(cloud.width / 2, Math.min(canvas.width - cloud.width / 2, newX));
-      setCloudX(newX);
-    }
-
-    // Touch gesture support (must be defined here for useEffect)
-    let touchStartX: number | null = null;
-    function handleTouchStart(e: TouchEvent) {
-      touchStartX = e.touches[0].clientX;
-    }
-    function handleTouchEnd(e: TouchEvent) {
-      if (touchStartX === null) return;
-      const touchEndX = e.changedTouches[0].clientX;
-      const dx = touchEndX - touchStartX;
-      if (Math.abs(dx) > 30) {
-        if (dx < 0) moveCloudLeft();
-        else moveCloudRight();
-      }
-      touchStartX = null;
-    }
-
-    // Add touch controls
-    canvas.addEventListener("touchstart", handleTouchStart);
-    canvas.addEventListener("touchend", handleTouchEnd);
-
-    let requestId: number;
-    window.addEventListener("keydown", handleKeyDown);
-    function gameLoop() {
-      const cloud = getCloud();
-      updateRain(cloud);
-      update(cloud);
-      draw(cloud);
-      requestId = requestAnimationFrame(gameLoop);
-    }
-    gameLoop();
-
+    visibility();
+    document.addEventListener("visibilitychange", visibility);
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      canvas.removeEventListener("touchstart", handleTouchStart);
-      canvas.removeEventListener("touchend", handleTouchEnd);
-      stopMovingLeft();
-      stopMovingRight();
-      cancelAnimationFrame(requestId);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", visibility);
+      cancelAnimationFrame(frame);
+      audio.dispose();
     };
-  }, []); // Only run once on mount
+  }, [audio]);
 
-  // Overlay touch buttons
+  useEffect(() => {
+    if (won) {
+      replay.current?.focus({ preventScroll: true });
+      return;
+    }
+    function key(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && !/^[1-6]$/.test(event.key))
+        return;
+      event.preventDefault();
+      if (event.repeat) return;
+      audio.unlock(music, sound);
+      const garden = game.current;
+      const previous = garden.selected;
+      if (event.key.startsWith("Arrow")) garden.step(event.key === "ArrowLeft" ? -1 : 1);
+      else garden.aim(Number(event.key) - 1);
+      setSelected(garden.selected);
+      if (garden.selected !== previous) void audio.play("water");
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [audio, music, sound, won]);
+
+  function aim(lane: number, drag = false) {
+    const garden = game.current;
+    if (garden.won) return;
+    const previous = garden.selected;
+    garden.aim(lane, drag);
+    if (garden.selected !== previous) {
+      setSelected(garden.selected);
+      if (!drag) void audio.play("water");
+    }
+  }
+  function steer(event: PointerEvent<HTMLCanvasElement>, drag = false) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    aim(layout(rect.width, rect.height).lane(event.clientX - rect.left), drag);
+  }
+  function reset() {
+    game.current = new Garden();
+    setSelected(null);
+    setGrown([]);
+    setBlooms(0);
+    canvas.current?.focus({ preventScroll: true });
+  }
+
   return (
-    <div id="game-container">
-      <canvas ref={canvasRef} width={600} height={800} style={{ width: "100%", height: "100%" }} />
-      <button
-        aria-label="Move Left"
-        style={{
-          position: "absolute",
-          left: 10,
-          bottom: "calc(30px + env(safe-area-inset-bottom, 0px))",
-          width: 60,
-          height: 60,
-          borderRadius: "50%",
-          opacity: 0.5,
-          fontSize: 32,
-          zIndex: 2,
+    <main>
+      <canvas
+        ref={canvas}
+        tabIndex={-1}
+        aria-label="Water each pot by dragging Clausy or using the arrow keys or numbers 1 to 6."
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0 || won) return;
+          audio.unlock(music, sound);
+          e.currentTarget.setPointerCapture(e.pointerId);
+          steer(e);
         }}
-        onTouchStart={startMovingLeft}
-        onTouchEnd={stopMovingLeft}
-        onMouseDown={startMovingLeft}
-        onMouseUp={stopMovingLeft}
-        onMouseLeave={stopMovingLeft}
-      >
-        ◀️
-      </button>
-      <button
-        aria-label="Move Right"
-        style={{
-          position: "absolute",
-          right: 10,
-          bottom: "calc(30px + env(safe-area-inset-bottom, 0px))",
-          width: 60,
-          height: 60,
-          borderRadius: "50%",
-          opacity: 0.5,
-          fontSize: 32,
-          zIndex: 2,
+        onPointerMove={(e) => {
+          if (e.isPrimary && e.currentTarget.hasPointerCapture(e.pointerId)) steer(e, true);
         }}
-        onTouchStart={startMovingRight}
-        onTouchEnd={stopMovingRight}
-        onMouseDown={startMovingRight}
-        onMouseUp={stopMovingRight}
-        onMouseLeave={stopMovingRight}
-      >
-        ▶️
-      </button>
-    </div>
+        onPointerUp={(e) => {
+          if (!e.isPrimary || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+          audio.unlock(music, sound);
+          steer(e);
+        }}
+        onLostPointerCapture={(e) => {
+          if (e.isPrimary && game.current.selected !== null) aim(game.current.selected);
+        }}
+      />
+      <header>
+        <h1>
+          <img alt="Clausy the Cloud" src={media + "title.webp"} />
+        </h1>
+        <div className="tally bubble" role="status" aria-label={blooms + " of 6 flowers in bloom"}>
+          <img alt="" src={media + "flower0.webp"} />
+          <span>
+            {blooms} <span className="slash">/</span> 6
+          </span>
+        </div>
+        <div className="audio">
+          <button
+            className="bubble"
+            aria-label="Music"
+            aria-pressed={music}
+            onClick={() => toggle("music")}
+          >
+            <Icon type="music" off={!music} />
+          </button>
+          <button
+            className="bubble"
+            aria-label="Sound effects"
+            aria-pressed={sound}
+            onClick={() => toggle("sound")}
+          >
+            <Icon type="sound" off={!sound} />
+          </button>
+        </div>
+      </header>
+      {won ? (
+        <section className="victory">
+          <img src={media + "rainbow.webp"} alt="" />
+          <h2>Garden in bloom!</h2>
+          <button ref={replay} className="bubble" onClick={reset}>
+            <Icon type="replay" />
+            Play again
+          </button>
+        </section>
+      ) : (
+        <>
+          <div className="pots">
+            {Array.from({ length: potCount }, (_, i) => (
+              <button
+                key={i}
+                aria-label={grown[i] ? "Pot " + (i + 1) + " in bloom" : "Water pot " + (i + 1)}
+                aria-pressed={selected === i}
+                onClick={() => {
+                  audio.unlock(music, sound);
+                  aim(i);
+                }}
+              />
+            ))}
+          </div>
+          <div className="hint bubble">
+            <Icon type="hand" />
+            {selected === null
+              ? "Tap a pot or drag Clausy"
+              : grown[selected]
+                ? "Pick another sprout!"
+                : "Watch it grow!"}
+          </div>
+        </>
+      )}
+    </main>
   );
 }

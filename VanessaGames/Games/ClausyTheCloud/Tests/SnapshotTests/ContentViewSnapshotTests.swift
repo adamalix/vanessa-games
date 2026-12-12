@@ -1,338 +1,152 @@
 @testable import ClausyTheCloud
-import Dependencies
-@testable import SharedGameEngine
+import SharedGameEngine
 import SnapshotTesting
 import SwiftUI
 import Testing
 
 @MainActor
-@Suite(.snapshots(record: .missing), .enabled(if: ProcessInfo.processInfo.environment["CI"] != "TRUE"))
+@Suite(.serialized)
 struct ContentViewSnapshotTests {
-
-    let ciPath: StaticString =
-        """
-        /Volumes/workspace/repository/ci_scripts/resources/ClausySnapshots/ContentViewSnapshotTests.swift
-        """
-
-    let localPath: StaticString = #filePath
-    var isCIEnv: Bool {
-        ProcessInfo.processInfo.environment["CI"] == "TRUE"
-            || ProcessInfo.processInfo.environment["CI_XCODE_CLOUD"] == "TRUE"
-    }
-
-    func environmentAppropriatePath() -> StaticString {
-        if isCIEnv {
-            return ciPath
-        } else {
-            return localPath
+    // Rendering the host window rasterizes text at the host simulator's screen scale.
+    // Draw the frozen garden directly at one pixel per point using the requested device's insets.
+    private func check(
+        _ device: ViewImageConfig,
+        game: ClausyGameEngine = ClausyGameEngine(),
+        dark: Bool = false,
+        largeText: Bool = false,
+        testName: String = #function,
+        line: UInt = #line
+    ) {
+        guard let size = device.size else {
+            Issue.record("The snapshot needs a device with a fixed size.")
+            return
         }
-    }
+        let insets = device.safeArea
+        let scene = ContentView(gameEngine: game)
+            .safeAreaPadding(
+                EdgeInsets(top: insets.top, leading: insets.left, bottom: insets.bottom, trailing: insets.right)
+            )
+            .frame(width: size.width, height: size.height)
+            .defaultAppStorage(UserDefaults(suiteName: "ClausySnapshotTests") ?? .standard)
+            .environment(\.displayScale, 1)
+            .environment(\.colorScheme, dark ? .dark : .light)
+            .environment(\.sizeCategory, largeText ? .accessibilityExtraExtraExtraLarge : .large)
 
-    private var phoneTraits: UITraitCollection {
-        UITraitCollection(displayScale: 2)
+        let renderer = ImageRenderer(content: scene)
+        renderer.scale = 1
+        guard let image = renderer.uiImage else {
+            Issue.record("Could not render the garden.")
+            return
+        }
+        assertSnapshot(of: image, as: .image(scale: 1), testName: testName, line: line)
     }
-
-    private var iPadTraits: UITraitCollection {
-        UITraitCollection(displayScale: 2)
-    }
-
-    // MARK: - Device-Specific Snapshot Tests
 
     @Test func testContentViewiPhone13() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13)
     }
 
     @Test func testContentViewiPhone13Pro() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13Pro), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13Pro)
     }
 
     @Test func testContentViewiPhone13ProMax() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13ProMax), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13ProMax)
     }
 
     @Test func testContentViewiPadPro11() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPadPro11), traits: iPadTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPadPro11)
     }
 
     @Test func testContentViewiPadPro12_9() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPadPro12_9), traits: iPadTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPadPro12_9)
     }
 
     @Test func testContentViewiPadMini() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPadMini), traits: iPadTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPadMini)
     }
 
-    // MARK: - Game State Snapshot Tests
-
     @Test func testWinScreeniPhone13() {
-        let gameEngine = createWinStateGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13, game: createWinStateGameEngine())
     }
 
     @Test func testWinScreeniPadPro11() {
-        let gameEngine = createWinStateGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPadPro11), traits: iPadTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPadPro11, game: createWinStateGameEngine())
     }
 
     @Test func testGameWithRainDropsiPhone13() {
-        let gameEngine = createGameEngineWithRain()
-        let view = ContentView(gameEngine: gameEngine)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13, game: createGameEngineWithRain())
     }
 
     @Test func testGameWithGrownPlantsiPhone13() {
-        let gameEngine = createGameEngineWithGrownPlants()
-        let view = ContentView(gameEngine: gameEngine)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13, game: createGameEngineWithGrownPlants())
     }
 
-    // MARK: - Dark Mode Tests
-
     @Test func testContentViewDarkModeiPhone13() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-            .environment(\.colorScheme, .dark)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13, dark: true)
     }
 
     @Test func testContentViewDarkModeiPadPro11() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-            .environment(\.colorScheme, .dark)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPadPro11), traits: iPadTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPadPro11, dark: true)
     }
 
     @Test func testWinScreenDarkModeiPhone13() {
-        let gameEngine = createWinStateGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-            .environment(\.colorScheme, .dark)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13, game: createWinStateGameEngine(), dark: true)
     }
 
     @Test func testGameWithRainDarkModeiPhone13() {
-        let gameEngine = createGameEngineWithRain()
-        let view = ContentView(gameEngine: gameEngine)
-            .environment(\.colorScheme, .dark)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13, game: createGameEngineWithRain(), dark: true)
     }
 
-    // MARK: - Orientation Tests
-
     @Test func testContentViewLandscapeiPhone13() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13(.landscape)), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13(.landscape))
     }
 
     @Test func testContentViewLandscapeiPadPro11() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPadPro11(.landscape)), traits: iPadTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPadPro11(.landscape))
     }
 
     @Test func testContentViewDarkModeLandscapeiPhone13() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-            .environment(\.colorScheme, .dark)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13(.landscape)), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13(.landscape), dark: true)
     }
 
-    // MARK: - Accessibility Tests
-
     @Test func testContentViewLargeTextiPhone13() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-            .environment(\.sizeCategory, .accessibilityExtraExtraExtraLarge)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13, largeText: true)
     }
 
     @Test func testWinScreenLargeTextiPhone13() {
-        let gameEngine = createWinStateGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-            .environment(\.sizeCategory, .accessibilityExtraExtraExtraLarge)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13, game: createWinStateGameEngine(), largeText: true)
     }
 
     @Test func testContentViewLargeTextDarkModeiPhone13() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-            .environment(\.sizeCategory, .accessibilityExtraExtraExtraLarge)
-            .environment(\.colorScheme, .dark)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPhone13), traits: phoneTraits),
-            file: environmentAppropriatePath()
-        )
+        check(.iPhone13, dark: true, largeText: true)
     }
 
     @Test func testContentViewFullAccessibilityiPadPro11() {
-        let gameEngine = createTestGameEngine()
-        let view = ContentView(gameEngine: gameEngine)
-            .environment(\.sizeCategory, .accessibilityExtraExtraExtraLarge)
-            .environment(\.colorScheme, .dark)
-
-        assertSnapshot(
-            of: view,
-            as: .image(layout: .device(config: .iPadPro11), traits: iPadTraits),
-            file: environmentAppropriatePath()
-        )
-    }
-
-    // MARK: - Helper Methods
-
-    private func createTestGameEngine() -> ClausyGameEngine {
-        withDependencies {
-            $0.gameRandom = .seeded(42)
-        } operation: {
-            ClausyGameEngine(canvasWidth: 600, canvasHeight: 800)
-        }
+        check(.iPadPro11, dark: true, largeText: true)
     }
 
     private func createWinStateGameEngine() -> ClausyGameEngine {
-        withDependencies {
-            $0.gameRandom = .seeded(42)
-        } operation: {
-            let engine = ClausyGameEngine(canvasWidth: 600, canvasHeight: 800)
-            engine.gameWon = true
-            return engine
+        var engine = ClausyGameEngine()
+        for index in engine.plants.indices {
+            engine.aim(at: Double(index))
+            engine.run(seconds: 3)
         }
+        return engine
     }
 
     private func createGameEngineWithRain() -> ClausyGameEngine {
-        withDependencies {
-            $0.gameRandom = .seeded(42)
-        } operation: {
-            let engine = ClausyGameEngine(canvasWidth: 600, canvasHeight: 800)
-            // Add some rain drops for visual testing
-            engine.rainDrops.append(RainDrop(xPos: 100, yPos: 200))
-            engine.rainDrops.append(RainDrop(xPos: 200, yPos: 300))
-            engine.rainDrops.append(RainDrop(xPos: 300, yPos: 150))
-            return engine
-        }
+        var engine = ClausyGameEngine()
+        engine.aim(at: 0)
+        engine.run(seconds: 0.8)
+        return engine
     }
 
     private func createGameEngineWithGrownPlants() -> ClausyGameEngine {
-        withDependencies {
-            $0.gameRandom = .seeded(42)
-        } operation: {
-            let engine = ClausyGameEngine(canvasWidth: 600, canvasHeight: 800)
-            // Make some plants partially grown
-            engine.plants[0].height = 30
-            engine.plants[1].height = 50
-            engine.plants[2].height = 20
-            engine.plants[3].grown = true
-            engine.plants[4].height = 40
-            return engine
+        var engine = ClausyGameEngine()
+        for index in 1...4 {
+            engine.aim(at: Double(index))
+            engine.run(seconds: index == 4 ? 1.6 : 3)
         }
+        return engine
     }
 }
