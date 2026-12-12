@@ -43,7 +43,7 @@ let project = Project(
             bundleId: "com.adamalix.vanessagames.sharedassets",
             deploymentTargets: .iOS("26.0"),
             infoPlist: .default,
-            buildableFolders: ["Shared/Assets/Sources", "Shared/Assets/Resources"],
+            buildableFolders: ["Shared/Assets/Sources"],
             dependencies: []
         ),
 

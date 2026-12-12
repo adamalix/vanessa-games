@@ -5,7 +5,8 @@
 - `apps/` contains each web game as a standalone React + TypeScript workspace (e.g., `apps/clausy-the-cloud/src/`).
 - `VanessaGames/` holds the Tuist-driven Swift workspace; `Games/` stores individual game targets and `Shared/` provides reusable SwiftUI components.
 - `scripts/` houses automation such as `setup.sh`, `swiftlint.sh`, and deployment helpers.
-- Root config lives in `.oxlintrc.json`, `pnpm-workspace.yaml`, and `pnpm-lock.yaml`; treat these as source of truth for tooling versions.
+- Use the pnpm version pinned in the root `package.json` and the development tools listed in `mise.toml`.
+- Commit dependency changes with the corresponding lockfile, `pnpm-lock.yaml` for web or `VanessaGames/Tuist/Package.resolved` for iOS.
 
 ## Build, Test, and Development Commands
 
