@@ -3,7 +3,7 @@ version = 1
 name = "vanessa-games"
 
 [setup]
-script = "mise trust -y && mise install && tuist install --path ./VanessaGames/ && tuist generate --path ./VanessaGames/ --no-open"
+script = "mise trust -y && ./scripts/setup.sh"
 
 [[actions]]
 name = "clausy web"

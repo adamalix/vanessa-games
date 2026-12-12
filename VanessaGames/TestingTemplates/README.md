@@ -164,7 +164,7 @@ This directory contains comprehensive testing templates for creating new iOS gam
 mise exec -- tuist test --path VanessaGames YourGameName
 ```
 
-#### Generate snapshots:
+#### Check Clausy snapshots and record missing images
 
 ```bash
 ./scripts/generate_snapshots.sh
@@ -174,13 +174,13 @@ mise exec -- tuist test --path VanessaGames YourGameName
 
 ```bash
 # Unit tests only
-mise exec -- tuist test --path VanessaGames YourGameName --filter YourGameNameTests
+mise exec -- tuist test --path VanessaGames YourGameName --test-targets YourGameNameTests/YourGameNameGameEngineTests
 
 # Snapshot tests only
-mise exec -- tuist test --path VanessaGames YourGameName --filter ContentViewSnapshotTests
+mise exec -- tuist test --path VanessaGames YourGameName --test-targets YourGameNameTests/YourGameNameViewSnapshotTests
 
 # Integration tests only
-mise exec -- tuist test --path VanessaGames YourGameName --filter YourGameNameIntegrationTests
+mise exec -- tuist test --path VanessaGames YourGameName --test-targets YourGameNameTests/YourGameNameIntegrationTests
 ```
 
 ## Testing Architecture

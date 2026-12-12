@@ -4,7 +4,8 @@ tuist = "4.219.0"
 periphery = "3.8.0"
 pre-commit = "4.7.0"
 node = "lts"
+pnpm = "12"
 
 [tasks.bump-tools]
 description = "Bump all tool versions to the latest"
-run = "mise upgrade --bump && uv run pre-commit autoupdate && pnpm update --recursive"
+run = "mise upgrade --bump && pre-commit autoupdate && pnpm update --recursive --include-workspace-root"

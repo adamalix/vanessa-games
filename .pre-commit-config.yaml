@@ -28,13 +28,17 @@ repos:
         args: ["--configuration", ".swift-format", "--in-place"]
         language: system
         types: [swift]
+        # Templates contain placeholders like [GameName] that are invalid Swift.
+        exclude: ^VanessaGames/TestingTemplates/
       - id: swiftlint-fix
         name: SwiftLint Fix
         entry: swiftlint --fix --config VanessaGames/.swiftlint.yml
         language: system
         types: [swift]
+        exclude: ^VanessaGames/TestingTemplates/
       - id: swiftlint-check
         name: SwiftLint (Strict)
         entry: swiftlint --strict --config VanessaGames/.swiftlint.yml
         language: system
         types: [swift]
+        exclude: ^VanessaGames/TestingTemplates/

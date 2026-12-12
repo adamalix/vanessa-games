@@ -7,11 +7,11 @@
   ],
   "type": "module",
   "scripts": {
-    "format": "pnpm exec oxfmt --write .",
-    "format:check": "pnpm exec oxfmt --check .",
-    "typecheck": "pnpm exec oxlint .",
-    "lint": "pnpm exec oxlint .",
-    "lint:fix": "pnpm exec oxlint . --fix",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "typecheck": "pnpm -r exec tsc --noEmit",
+    "lint": "oxlint --deny-warnings",
+    "lint:fix": "oxlint --deny-warnings --fix",
     "build": "pnpm -r run build"
   },
   "devDependencies": {

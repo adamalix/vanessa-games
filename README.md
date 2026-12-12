@@ -1,220 +1,55 @@
 # Vanessa Games
 
-A hybrid monorepo containing fun games for Vanessa, available as both web and iOS applications!
+Clausy the Cloud runs on the web and iOS. Rainbow Unicorn Flight runs on the web. Both web games use React, TypeScript, and Canvas.
 
-## 🎮 Current Games
+## Setup
 
-- **Clausy the Cloud**: A 2D game where you control a cloud to water plants
-  - Web version: React + TypeScript + Canvas
-  - iOS version: SwiftUI + Swift 6.1
+Install and activate [mise](https://mise.jdx.dev/). For iOS development, use Xcode with the iOS 26 SDK or later.
 
-## 🚀 Quick Setup
-
-Run the automated setup script to get everything configured:
-
-```bash
+```sh
 ./scripts/setup.sh
 ```
 
-This script will:
+The script installs the tools in `mise.toml`, installs the web dependencies with pnpm, and sets up pre-commit hooks in the main checkout. On macOS it also resolves Swift packages and generates `VanessaGames/VanessaGames.xcworkspace`.
 
-- Install development tools via mise
-- Install project dependencies via pnpm
-- Set up pre-commit hooks for code quality
+## Web
 
-## 📋 Prerequisites
-
-### For Web Development
-
-- [mise](https://mise.jdx.dev/) - Development tool manager
-- [Node.js](https://nodejs.org/) (>=18) - Installed via mise
-- [pnpm](https://pnpm.io/) - Package manager
-
-### For iOS Development
-
-- macOS with Xcode 15.0+
-- [mise](https://mise.jdx.dev/) - Development tool manager
-- All iOS tools are managed via mise (SwiftLint, Tuist, Periphery)
-
-### Manual Installation
-
-If you prefer to set up manually:
-
-```bash
-# Install mise (if not already installed)
-curl https://mise.run | sh
-
-# Install development tools
-mise install
-
-# Install project dependencies
-pnpm install
-
-# Set up pre-commit hooks
-pre-commit install
-```
-
-## 🛠️ Development
-
-### Web Apps
-
-```bash
-# Start development server for Clausy the Cloud
+```sh
 pnpm --filter clausy-the-cloud dev
-
-# Build all web games
-pnpm build
-
-# Build specific game
-pnpm --filter clausy-the-cloud build
+pnpm --filter rainbow-unicorn-flight dev
 ```
 
-### iOS Apps
+Run `pnpm build` for both games or `pnpm --filter clausy-the-cloud build` for one. Vite writes each build to `apps/<game>/dist/`.
 
-```bash
-# Generate Xcode workspace (run from repository root)
-mise exec -- tuist generate --path VanessaGames
+| Command             | Check                                                            |
+| ------------------- | ---------------------------------------------------------------- |
+| `pnpm lint`         | Run Oxlint with type-aware rules and TypeScript diagnostics      |
+| `pnpm typecheck`    | Run the TypeScript compiler for each game without emitting files |
+| `pnpm format:check` | Check formatting with Oxfmt                                      |
 
-# Build iOS apps
-mise exec -- tuist build --path VanessaGames
+Use `pnpm lint:fix` and `pnpm format` to apply fixes.
 
-# Run tests
-mise exec -- tuist test --path VanessaGames
+## iOS
 
-# Open in Xcode
-open VanessaGames/VanessaGames.xcworkspace
+Open `VanessaGames/VanessaGames.xcworkspace` in Xcode or run these commands from the repository root.
+
+```sh
+tuist xcodebuild build -workspace VanessaGames/VanessaGames.xcworkspace \
+  -scheme ClausyTheCloud -destination 'generic/platform=iOS Simulator'
+tuist test --path VanessaGames --no-selective-testing
 ```
 
-## 🔍 Code Quality
+After changing Swift packages or project targets, regenerate the workspace.
 
-### Linting and Formatting
-
-```bash
-# Check code quality
-pnpm lint
-
-# Auto-fix lint issues
-pnpm lint:fix
-
-# Format code
-pnpm format
-
-# Check formatting
-pnpm format:check
+```sh
+tuist install --path VanessaGames
+tuist generate --path VanessaGames --no-open
 ```
 
-### iOS Code Quality
+Run `./scripts/swiftlint.sh` to apply SwiftLint fixes and check the result, or `./scripts/periphery.sh` to check for unused code. See the [iOS testing templates](VanessaGames/TestingTemplates/README.md) for new game targets.
 
-iOS projects use SwiftLint with strict rules configured in `VanessaGames/.swiftlint.yml`:
+## Deployment
 
-```bash
-# Lint iOS code
-./scripts/swiftlint.sh
+Pushes to `main` that change `apps/` deploy both games to GitHub Pages. Each game's `vite.config.ts` needs a base path of `/vanessa-games/<app-folder>/` so the browser can load its assets.
 
-# Check for unused code
-./scripts/periphery.sh
-```
-
-## 📦 Building for Production
-
-### Web Games
-
-```bash
-# Build all web games
-pnpm build
-
-# Build specific game
-pnpm --filter clausy-the-cloud build
-```
-
-Production files are output to `apps/<game>/dist/` and can be deployed to any static hosting provider.
-
-### iOS Apps
-
-```bash
-# Build iOS apps for release
-mise exec -- tuist build --path VanessaGames --configuration Release
-```
-
-## 🚀 Deployment
-
-### GitHub Pages Deployment
-
-When deploying web apps to GitHub Pages, configure the `base` option in `vite.config.ts`:
-
-```typescript
-base: '/vanessa-games/<app-folder>/',
-```
-
-Example for Clausy the Cloud:
-
-```typescript
-base: "/vanessa-games/clausy-the-cloud/";
-```
-
-This ensures assets load correctly at `https://<user>.github.io/vanessa-games/<app-folder>/`.
-
-### iOS App Store
-
-1. Open `VanessaGames.xcworkspace` in Xcode
-2. Select your target (e.g., "ClausyTheCloud")
-3. Archive and upload via Xcode or use `xcodebuild`
-
-## 🏗️ Project Architecture
-
-This hybrid monorepo supports both web and iOS development:
-
-### Web Apps (pnpm workspace)
-
-- Located in `apps/<game-name>/`
-- Built with React + TypeScript + Vite 8
-- Canvas-based games with React UI overlays
-
-### iOS Apps (Tuist workspace)
-
-- Located in `VanessaGames/Games/<GameName>/`
-- Built with SwiftUI + Swift 6.1
-- Shared frameworks: `SharedGameEngine`, `SharedAssets`
-- Minimum iOS 18.0, optimized for iPad
-
-## 🛠️ Troubleshooting
-
-### Common Issues
-
-**mise command not found**
-
-```bash
-curl https://mise.run | sh
-# Restart your shell, then run: mise install
-```
-
-**pnpm command not found**
-
-```bash
-npm install -g pnpm
-# Or: curl -fsSL https://get.pnpm.io/install.sh | sh -
-```
-
-**Xcode build errors**
-
-```bash
-# Clean and regenerate Tuist workspace
-cd VanessaGames
-mise exec -- tuist clean
-mise exec -- tuist generate
-```
-
-**Pre-commit hooks failing**
-
-```bash
-# Update and reinstall hooks
-pre-commit autoupdate
-pre-commit install
-```
-
-## 📚 More Information
-
-- See `CLAUDE.md` for detailed development instructions
-- iOS development uses Swift Testing (not XCTest)
-- Web games support touch controls and keyboard input
-- All tools are version-managed via mise (see `mise.toml`)
+For the App Store, select the `ClausyTheCloud` scheme in Xcode, then archive and upload the app.

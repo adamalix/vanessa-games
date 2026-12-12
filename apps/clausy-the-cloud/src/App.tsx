@@ -100,7 +100,6 @@ export default function App() {
       petals: Array.from({ length: 5 }, () => getRandomRainbowColor()),
     })),
   );
-  const plants = plantsRef.current;
 
   // Use a ref for cloud position for animation, but keep setCloudX for UI updates
   const cloudXRef = useRef<number | null>(null);
@@ -110,6 +109,7 @@ export default function App() {
   }, [cloudX]);
 
   useEffect(() => {
+    const plants = plantsRef.current;
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d")!;
 

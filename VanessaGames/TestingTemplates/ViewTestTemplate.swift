@@ -14,7 +14,7 @@
  *
  * Requirements:
  * - SnapshotTesting package must be added to your test target
- * - Generate snapshots using: ./scripts/generate_snapshots.sh
+ * - Run this test suite to record missing snapshots.
  * - Run normal tests to verify snapshots match
  */
 
@@ -490,17 +490,6 @@ struct [GameName]ViewSnapshotTests {
  * 5. When snapshots fail, review the diff carefully to ensure changes are intentional
  * 6. Use descriptive test names that clearly indicate what's being tested
  * 7. Group related tests logically with MARK comments
- * 8. Generate snapshots using the provided script: ./scripts/generate_snapshots.sh
- *
- * Snapshot Generation:
- *
- * To generate new snapshots:
- * 1. Run: ./scripts/generate_snapshots.sh
- * 2. Review generated images in Tests/__Snapshots__/
- * 3. Run normal tests to verify everything passes
- *
- * To update existing snapshots:
- * 1. Set SNAPSHOT_TESTING="record" in generate_snapshots.sh
- * 2. Run the script to regenerate all snapshots
- * 3. Review changes carefully before committing
+ * 8. To replace an existing reference, temporarily use .snapshots(record: .all).
+ *    Review the images, restore .missing, and rerun the suite.
  */
