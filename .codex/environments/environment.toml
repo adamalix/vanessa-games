@@ -8,9 +8,9 @@ script = "mise trust -y && ./scripts/setup.sh"
 [[actions]]
 name = "clausy web"
 icon = "run"
-command = "pnpm --filter clausy-the-cloud dev"
+command = "pnpm dev --filter=clausy-the-cloud"
 
 [[actions]]
 name = "Clausy iOS Tests"
 icon = "test"
-command = "tuist test --path VanessaGames --no-selective-testing"
+command = "pnpm exec turbo run test --filter=@vanessa/clausy-ios"

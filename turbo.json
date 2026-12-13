@@ -1,0 +1,65 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "futureFlags": { "affectedUsingTaskInputs": true },
+  "globalDependencies": ["mise.toml"],
+  "globalPassThroughEnv": ["CI", "DEVELOPER_DIR", "TUIST_XDG_CACHE_HOME"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vite.config.base.ts"
+      ],
+      "outputs": ["dist/**"]
+    },
+    "test": { "dependsOn": ["^build"] },
+    "typecheck": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vite.config.base.ts"
+      ]
+    },
+    "lint": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.oxlintrc.json",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vite.config.base.ts"
+      ]
+    },
+    "dev": { "cache": false, "persistent": true },
+    "//#format:check": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.swift",
+        "!**/*.png",
+        "!**/*.webp",
+        "!**/*.jpg",
+        "!**/*.mp3"
+      ]
+    },
+    "sources": { "dependsOn": ["^sources"] },
+    "//#generate:ios": {
+      "dependsOn": ["//#prepare:ios"],
+      "cache": false,
+      "inputs": ["Tuist.swift", "Workspace.swift"]
+    },
+    "//#prepare:ios": {
+      "cache": false,
+      "inputs": [
+        ".xcode-version",
+        "Workspace.swift",
+        "Tuist.swift",
+        "Tuist/Package.swift",
+        "Tuist/Package.resolved",
+        "scripts/ios.sh"
+      ],
+      "env": ["CI", "DEVELOPER_DIR", "ImageVersion"],
+      "passThroughEnv": ["WARM_IOS_CACHE"]
+    }
+  }
+}

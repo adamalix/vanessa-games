@@ -1,0 +1,8 @@
+{
+  "name": "@vanessa/game-engine",
+  "private": true,
+  "scripts": {
+    "test": "../../scripts/ios.sh test SharedGameEngine",
+    "lint": "swiftlint --strict --config ../../.swiftlint.yml Sources Tests/SharedGameEngineTests"
+  }
+}

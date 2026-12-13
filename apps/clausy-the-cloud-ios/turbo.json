@@ -1,0 +1,18 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^sources", "//#prepare:ios"],
+      "inputs": ["$TURBO_DEFAULT$"],
+      "outputs": ["DerivedData/build/Build/Products/Debug-iphonesimulator/*.app/**"]
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "env": ["IOS_SIMULATOR", "TUIST_TEST_SELECTIVE_TESTING"]
+    },
+    "lint": {
+      "dependsOn": [],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.swiftlint.yml"]
+    }
+  }
+}

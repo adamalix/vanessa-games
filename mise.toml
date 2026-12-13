@@ -3,8 +3,10 @@ swiftlint = "0.65.1"
 tuist = "4.219.0"
 periphery = "3.8.0"
 pre-commit = "4.7.0"
-node = "lts"
-pnpm = "12"
+node = "26.15.0"
+
+[settings]
+idiomatic_version_file_enable_tools = ["pnpm"]
 
 [tasks.bump-tools]
 description = "Bump all tool versions to the latest"

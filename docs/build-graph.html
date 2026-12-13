@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What builds when a game changes? · Vanessa Games</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f8f7f1;
+        --ink: #172f39;
+        --quiet: #4e646b;
+        --rule: #d2dbd7;
+        --sea: #006b60;
+        --mint: #ddf5e9;
+        --card: #fff;
+        --wire: #a5b5b1;
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: var(--paper);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: auto;
+        max-width: 1120px;
+        padding: 0 4% 3rem;
+      }
+      header,
+      nav,
+      .tools,
+      .brand,
+      .result {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+      }
+      header {
+        justify-content: space-between;
+        padding: 1.2rem 0;
+        border-bottom: 1px solid var(--rule);
+      }
+      .brand {
+        font-size: 1.1rem;
+        font-weight: 750;
+        gap: 0.65rem;
+      }
+      .brand img {
+        width: 52px;
+        height: 42px;
+        object-fit: contain;
+      }
+      a {
+        color: var(--sea);
+        text-underline-offset: 0.23em;
+      }
+      nav a {
+        font-size: 0.92rem;
+        text-decoration: none;
+      }
+      nav a:hover {
+        text-decoration: underline;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      figure {
+        margin: 0;
+      }
+      h1,
+      h2 {
+        line-height: 1.1;
+        letter-spacing: -0.045em;
+      }
+      h1 {
+        font-size: clamp(2.25rem, 5vw, 3.8rem);
+        max-width: 16em;
+        margin: 0.5rem 0 0.8rem;
+      }
+      h2 {
+        font-size: clamp(1.65rem, 3.4vw, 2.25rem);
+        margin-bottom: 1.2rem;
+      }
+      h3 {
+        font-size: 1.04rem;
+        line-height: 1.35;
+        margin: 0 0 0.4rem;
+      }
+      p,
+      li,
+      td {
+        color: var(--quiet);
+      }
+      p {
+        max-width: 76ch;
+      }
+      strong {
+        color: var(--ink);
+      }
+      code,
+      pre,
+      .label,
+      .node small {
+        font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      }
+      code,
+      pre {
+        overflow-wrap: anywhere;
+        font-size: 0.89em;
+        color: var(--ink);
+      }
+      .label {
+        font-size: 0.76rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        font-weight: bold;
+        color: var(--sea);
+      }
+      .intro {
+        padding: 2.4rem 0 1.5rem;
+      }
+      .intro p {
+        font-size: 1.1rem;
+        max-width: 65ch;
+      }
+      figure {
+        background: var(--card);
+        border: 1px solid var(--rule);
+        border-radius: 20px;
+        overflow: hidden;
+      }
+      .tools {
+        padding: 1rem 1.4rem;
+        border-bottom: 1px solid var(--rule);
+        justify-content: space-between;
+      }
+      label {
+        font-weight: 650;
+      }
+      select {
+        max-width: 100%;
+        min-height: 44px;
+        font: inherit;
+        padding: 0.5rem 0.65rem;
+        background: var(--card);
+        color: var(--ink);
+        border: 1px solid var(--wire);
+        border-radius: 9px;
+      }
+      .canvas {
+        padding: 0.7rem 1.4rem 1.2rem;
+        background-image: radial-gradient(#e6ebe8 1px, transparent 1px);
+        background-size: 15px 15px;
+      }
+      #graph {
+        position: relative;
+        height: 300px;
+        font-size: 0.95rem;
+      }
+      svg {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      path {
+        stroke: var(--wire);
+        stroke-width: 1.6;
+        fill: none;
+        vector-effect: non-scaling-stroke;
+      }
+      path.on {
+        stroke: var(--sea);
+        stroke-width: 2.2;
+      }
+      .node {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        height: 70px;
+        width: 21%;
+        padding: 0.5rem 0.8rem;
+        overflow-wrap: anywhere;
+        background: var(--card);
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        color: var(--quiet);
+        line-height: 1.2;
+        font-weight: 650;
+      }
+      .node small {
+        font-size: 0.74rem;
+        font-weight: 400;
+        margin-top: 5px;
+      }
+      .node.on {
+        border-color: var(--sea);
+        color: var(--sea);
+        background: var(--mint);
+      }
+      .output {
+        width: 22%;
+        left: 78%;
+      }
+      .output.on {
+        color: white;
+        background: var(--sea);
+      }
+      .node.on::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+        position: absolute;
+        top: 7px;
+        right: 7px;
+      }
+      #ts,
+      #rainbow {
+        top: 15px;
+      }
+      #assets,
+      #web {
+        top: 115px;
+      }
+      #engine,
+      #generate,
+      #ios {
+        top: 215px;
+      }
+      #generate {
+        left: 39%;
+      }
+      .mobile {
+        display: none;
+      }
+      .result {
+        background: var(--mint);
+        padding: 1rem 1.4rem;
+        gap: 0.5rem 1.5rem;
+        color: var(--ink);
+      }
+      .result strong {
+        color: var(--sea);
+        white-space: nowrap;
+      }
+      #explanation {
+        flex: 1 1 24rem;
+      }
+      figcaption {
+        padding: 1rem 1.4rem;
+        font-size: 0.91rem;
+        color: var(--quiet);
+      }
+      section {
+        padding: 2rem 0;
+        border-bottom: 1px solid var(--rule);
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.5rem 2.6rem;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.94rem;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 0.8rem 0.65rem 0.8rem 0;
+        border-bottom: 1px solid var(--rule);
+        vertical-align: top;
+        overflow-wrap: anywhere;
+      }
+      tr:last-child td {
+        border: 0;
+      }
+      .flow {
+        margin-bottom: 1.2rem;
+        font-size: 1.1rem;
+        color: var(--sea);
+        font-weight: 650;
+      }
+      details {
+        margin-top: 1rem;
+      }
+      summary {
+        color: var(--sea);
+        font-weight: 650;
+        cursor: pointer;
+      }
+      pre {
+        background: var(--ink);
+        color: var(--paper);
+        border-radius: 10px;
+        padding: 1rem;
+        white-space: pre-wrap;
+        line-height: 1.7;
+      }
+      footer {
+        padding-top: 1.4rem;
+        display: flex;
+        gap: 1rem 1.5rem;
+        flex-wrap: wrap;
+        font-size: 0.92rem;
+      }
+      @media (max-width: 940px) {
+        #graph {
+          height: 400px;
+        }
+        .wide {
+          display: none;
+        }
+        .mobile {
+          display: block;
+        }
+        .node {
+          width: 44%;
+          padding: 0.4rem 0.6rem;
+        }
+        .output {
+          left: 56%;
+        }
+        #generate {
+          left: 0;
+          top: 315px;
+        }
+      }
+      @media (max-width: 630px) {
+        .columns {
+          grid-template-columns: 1fr;
+        }
+        header,
+        .tools {
+          gap: 0.65rem;
+        }
+        .tools,
+        .canvas,
+        .result,
+        figcaption {
+          padding: 0.85rem;
+        }
+        .intro {
+          padding: 1.6rem 0 1.25rem;
+        }
+        h1 {
+          font-size: 2.2rem;
+        }
+        .intro p {
+          font-size: 1rem;
+        }
+        .node {
+          font-size: clamp(0.72rem, 3vw, 0.95rem);
+          padding: 0.4rem;
+        }
+        .node small {
+          font-size: 0.7rem;
+        }
+        .node.on::before {
+          width: 5px;
+          height: 5px;
+          top: 4px;
+          right: 4px;
+        }
+        table,
+        tbody,
+        td,
+        tr {
+          display: block;
+        }
+        thead {
+          display: none;
+        }
+        tr {
+          padding: 0.7rem 0;
+          border-top: 1px solid var(--rule);
+        }
+        td {
+          border: 0;
+          padding: 0.15rem 0;
+        }
+        td:first-child::before {
+          content: "Before   ";
+          color: var(--quiet);
+        }
+        td:nth-child(2)::before {
+          content: "Now   ";
+          color: var(--sea);
+        }
+        select {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="../packages/clausy-assets/public/garden/clausy.webp" alt="" /> Vanessa Games
+      </div>
+      <nav aria-label="On this page">
+        <a href="#changes">Layout</a><a href="#sharing">Sharing</a><a href="#native">Swift</a
+        ><a href="#ci">CI</a>
+      </nav>
+    </header>
+    <main>
+      <div class="intro">
+        <div class="label">Build graph &nbsp; / &nbsp; December 12, 2026</div>
+        <h1>What builds when a game changes?</h1>
+        <p>
+          Change Clausy’s sprite and both the web and iOS apps rebuild. Edit the browser’s watering
+          logic and only the web app rebuilds. Pick a file to trace the work Turbo selected.
+        </p>
+      </div>
+      <figure aria-label="Observed Turborepo build graph">
+        <div class="tools">
+          <label for="edit">Change one file</label>
+          <select id="edit">
+            <option value="all">Full build · all inputs</option>
+            <option value="assets">Clausy sprite · clausy.webp</option>
+            <option value="web">Web watering rules · game.ts</option>
+            <option value="rainbow">Rainbow UI · App.tsx</option>
+            <option value="ts">TypeScript settings · tsconfig.base.json</option>
+            <option value="vite">Shared Vite settings · vite.config.base.ts</option>
+            <option value="engine">Shared Swift clock · DisplayClock.swift</option>
+            <option value="game">SwiftUI garden · ContentView.swift</option>
+            <option value="generate">Clausy target · Project.swift</option>
+            <option value="workspace">All iOS schemes · Workspace.swift</option>
+            <option value="tools">Tool versions · mise.toml</option>
+            <option value="docs">Documentation · README.md</option>
+          </select>
+        </div>
+        <div class="canvas">
+          <div
+            id="graph"
+            role="img"
+            aria-label="Shared Vite and TypeScript settings feed both web games. Clausy assets feed its web and iOS builds. The native build also uses the shared engine and the workspace generated by Tuist."
+          >
+            <svg class="wide" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+              <path data-edge="ts rainbow" d="M210 50 H780" />
+              <path data-edge="ts web" d="M210 65 C420 65 500 135 780 135" />
+              <path data-edge="assets web" d="M210 150 H780" />
+              <path
+                data-edge="assets ios"
+                d="M210 165 C435 165 550 198 740 198 H850 Q890 198 890 215"
+              />
+              <path
+                data-edge="engine ios"
+                d="M210 250 H265 C315 250 280 298 345 298 H660 C710 298 680 265 745 265 H780"
+              />
+              <path data-edge="generate ios" d="M600 240 H780" />
+            </svg>
+            <svg
+              class="mobile"
+              viewBox="0 0 1000 400"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path data-edge="ts rainbow" d="M440 50 H560" />
+              <path data-edge="ts web" d="M440 65 C525 65 475 135 560 135" />
+              <path data-edge="assets web" d="M440 155 H560" />
+              <path data-edge="assets ios" d="M440 165 C525 165 475 235 560 235" />
+              <path data-edge="engine ios" d="M440 255 H560" />
+              <path data-edge="generate ios" d="M440 350 C610 350 780 350 780 285" />
+            </svg>
+            <div class="node" id="ts">Web settings<small>TypeScript · Vite</small></div>
+            <div class="node output" id="rainbow">
+              Rainbow Unicorn Flight<small>Vite · dist/</small>
+            </div>
+            <div class="node" id="assets">Clausy assets<small>16 images · 4 clips</small></div>
+            <div class="node output" id="web">Clausy · Web<small>Vite · dist/</small></div>
+            <div class="node" id="engine">
+              Shared engine<small>SharedGame<wbr />Engine</small>
+            </div>
+            <div class="node" id="generate">Tuist setup<small>prepare:ios</small></div>
+            <div class="node output" id="ios">
+              Clausy · iOS<small>@vanessa/<wbr />clausy-ios</small>
+            </div>
+          </div>
+        </div>
+        <div class="result" aria-live="polite">
+          <strong id="count"></strong><span id="explanation"></span>
+        </div>
+        <figcaption>
+          <strong id="tasks"></strong> Turbo follows package dependencies and the root files
+          declared as task inputs. The highlighted builds are selected before cache lookup. A cache
+          hit restores the result. Native builds and tests can also reuse Tuist’s cached modules.
+        </figcaption>
+      </figure>
+      <section id="changes">
+        <h2>What moved</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Before</th>
+              <th>Now</th>
+              <th>Responsibility</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>apps/&lt;game&gt;</code></td>
+              <td><code>apps/&lt;game&gt;-web</code></td>
+              <td>One Vite project per game. Published URLs stay the same.</td>
+            </tr>
+            <tr>
+              <td><code>VanessaGames/</code></td>
+              <td><code>apps/&lt;game&gt;-ios/</code></td>
+              <td>
+                Each game owns its Swift package, app target, resources, hosted tests and Turbo
+                tasks.
+              </td>
+            </tr>
+            <tr>
+              <td>Clausy’s web public folder</td>
+              <td><code>packages/clausy-assets/</code></td>
+              <td>Both platforms consume the same garden art and sound.</td>
+            </tr>
+            <tr>
+              <td>Shared frameworks</td>
+              <td><code>packages/game-engine/</code></td>
+              <td>The reusable engine has its own library and test scheme.</td>
+            </tr>
+            <tr>
+              <td>Separate web configs</td>
+              <td><code>tsconfig.base.json</code> and <code>vite.config.base.ts</code></td>
+              <td>
+                Both games inherit the compiler and bundler settings. Each supplies its own URL and
+                assets.
+              </td>
+            </tr>
+            <tr>
+              <td>Versions in each app and CI</td>
+              <td>
+                <code>mise.toml</code>, <code>package.json</code> and
+                <code>pnpm-workspace.yaml</code>
+              </td>
+              <td>
+                Mise installs the same tools locally and in CI. Both games use the pnpm catalog for
+                shared dependencies.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+      <section id="sharing">
+        <h2>What the next game can reuse</h2>
+        <div class="columns">
+          <div>
+            <h3>Illustrations and sound</h3>
+            <p>
+              Clausy’s
+              <a href="../packages/clausy-assets/public/garden/clausy.webp">cloud sprite</a> lives
+              in one place. Vite copies the public folder into <code>dist/garden/</code>. Tuist
+              copies the files into the app bundle. For a sound used by several games, give the
+              sound pack its own package and include it in each build.
+            </p>
+          </div>
+          <div>
+            <h3>Web code</h3>
+            <p>
+              Put a reusable input handler in a package such as
+              <code>packages/controls</code>. Export its source, add a
+              <code>workspace:*</code> dependency in each game and import it through its package
+              name. Vite can compile it alongside each app.
+            </p>
+          </div>
+          <div>
+            <h3>Swift code</h3>
+            <p>
+              The display clock now lives in <code>SharedGameEngine</code>. A second Swift game can
+              depend on that product and keep its own rules and views. Mirror the Swift dependency
+              in the package’s <code>package.json</code> so Turbo can follow it.
+            </p>
+          </div>
+          <div>
+            <h3>Rules across languages</h3>
+            <p>
+              Swift and TypeScript still implement watering separately. A useful next step is a
+              shared JSON test fixture with input times, pot choices and expected growth. Both
+              suites could read it to catch drift without sharing an implementation.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section id="native">
+        <h2>How a Swift package becomes a game</h2>
+        <p class="flow">SharedGameEngine → ClausyGame → ClausyTheCloud.app</p>
+        <div class="columns">
+          <p>
+            <a href="../apps/clausy-the-cloud-ios/Package.swift">ClausyGame</a> exports the SwiftUI
+            view and game logic. The app’s <code>@main</code> creates the window. The
+            <a href="../apps/clausy-the-cloud-ios/App/Project.swift">Tuist target</a> supplies the
+            bundle ID, icons, shared media and signing settings. Archive its scheme to ship the app.
+          </p>
+          <p>
+            For a new game, add its package under <code>apps/&lt;slug&gt;-ios/</code> and register
+            it in <a href="../Tuist/Package.swift">Tuist</a>. The workspace discovers its
+            <code>App/Project.swift</code>. Give the game a unique package name and point its build
+            and test scripts at its own scheme.
+          </p>
+        </div>
+      </section>
+      <section id="ci">
+        <h2>What runs in CI</h2>
+        <div class="columns">
+          <div>
+            <h3>Main</h3>
+            <p>
+              Every push selects the full graph. Turbo reuses previous results and runs cache
+              misses. Only main saves the updated caches, one for Linux and one for macOS.
+            </p>
+          </div>
+          <div>
+            <h3>Pull requests</h3>
+            <p>
+              Each runner restores main’s cache and uses <code>--affected</code>. Unchanged games
+              stay idle even if the cache is empty. A Linux dry run checks for native tasks before
+              starting an Xcode 27 runner.
+            </p>
+          </div>
+          <div>
+            <h3>Native builds</h3>
+            <p>
+              On a Turbo miss, Tuist reuses simulator modules and skips test targets whose hashes
+              already passed. Main saves both caches on GitHub. PRs build any missing dependencies
+              from source. The 21 reference snapshots run locally and stay out of CI.
+            </p>
+          </div>
+          <div>
+            <h3>GitHub Pages</h3>
+            <p>
+              A web deployment replaces the whole site. The workflow copies both built or restored
+              <code>dist/</code> folders into the original URL paths. A Swift-only push skips
+              deployment.
+            </p>
+          </div>
+          <div>
+            <h3>Xcode Cloud</h3>
+            <p>
+              Point the service to <code>VanessaGames.xcworkspace</code> at the repo root. Include
+              the app, Swift packages, shared assets, Tuist manifests, build scripts and
+              <code>mise.toml</code> in the start conditions.
+            </p>
+          </div>
+          <div>
+            <h3>Try a change locally</h3>
+            <p>
+              Run <code>pnpm check:web --affected --dry=json</code> or
+              <code>pnpm check:ios --affected --dry=json</code> to see the selected tasks and cache
+              status. Remove <code>--dry=json</code> to run them.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h2>How the graph was checked</h2>
+        <p>
+          Turbo 2.11.14 found three apps and two shared packages. A warm local run reused seven web
+          tasks, five native tasks and formatting. Only Tuist setup ran again. In a separate
+          checkout, each listed file was changed individually. A Clausy web edit selected four web
+          tasks with an empty cache and reused all four on a repeat run. The diagram records those
+          observations.
+        </p>
+        <details>
+          <summary>Reproduce the graph and checks</summary>
+          <pre>
+pnpm exec turbo run build --dry=json
+pnpm exec turbo run build --affected --dry=json
+pnpm check:web --affected --dry=json
+pnpm check:ios --affected --dry=json
+pnpm exec turbo run format:check --affected --dry=json
+pnpm exec turbo run build lint typecheck test format:check --summarize
+tuist graph --no-open --format dot</pre>
+          <p>
+            Use a clean branch with one edit for the affected comparison. The native commands
+            require a Mac with Xcode 27. The diagram shows the local packages and build commands,
+            omitting third-party library dependencies.
+          </p>
+        </details>
+      </section>
+    </main>
+    <footer>
+      <a href="https://turborepo.dev/docs/crafting-your-repository/structuring-a-repository"
+        >Repository layout</a
+      >
+      <a href="https://turborepo.dev/docs/guides/multi-language">Multiple languages</a>
+      <a href="https://turborepo.dev/docs/crafting-your-repository/constructing-ci"
+        >Affected CI tasks</a
+      >
+      <a href="https://turborepo.dev/docs/guides/ci-vendors/github-actions">Caching in Actions</a>
+      <a
+        href="https://developer.apple.com/documentation/xcode/organizing-your-code-with-local-packages"
+        >Local Swift packages</a
+      >
+      <a href="https://developer.apple.com/documentation/xcode/configuring-start-conditions"
+        >Xcode Cloud triggers</a
+      >
+    </footer>
+    <script>
+      const scenarios = {
+        all: [
+          "ts assets engine generate rainbow web ios",
+          "Both Vite builds can run alongside Tuist setup. The iOS build reuses cached simulator modules.",
+        ],
+        assets: [
+          "assets generate web ios",
+          "Clausy web and iOS both bundle the sprite. Rainbow uses its own artwork.",
+        ],
+        web: [
+          "web",
+          "Only Clausy web reads this TypeScript file. The Swift rules are independent.",
+        ],
+        rainbow: ["rainbow", "Rainbow’s React code belongs to its own web workspace."],
+        ts: ["ts rainbow web", "Both web games inherit the React compiler settings."],
+        vite: ["ts rainbow web", "Both Vite builds import the same configuration helper."],
+        engine: [
+          "engine generate ios",
+          "The clock reaches Clausy through the shared engine. Both native test schemes are selected.",
+        ],
+        game: [
+          "generate ios",
+          "The SwiftUI view belongs to Clausy iOS. The engine test scheme stays idle.",
+        ],
+        generate: [
+          "generate ios",
+          "Clausy owns this target. Only its simulator build and tests need the regenerated workspace.",
+        ],
+        workspace: [
+          "generate ios",
+          "Workspace changes reach all native schemes, including the engine tests.",
+        ],
+        tools: [
+          "ts assets engine generate rainbow web ios",
+          "The tool version file is a global input. All three builds are selected.",
+        ],
+        docs: ["", "The root README affects no build. CI still checks formatting."],
+      };
+      // Counts include executable tasks only, including formatting and Tuist setup.
+      const selected = {
+        all: 14,
+        assets: 7,
+        web: 5,
+        rainbow: 4,
+        ts: 8,
+        vite: 8,
+        engine: 5,
+        game: 4,
+        generate: 4,
+        workspace: 4,
+        tools: 14,
+        docs: 1,
+      };
+      const picker = document.getElementById("edit");
+      function showSelection() {
+        const [names, detail] = scenarios[picker.value];
+        const active = new Set(names.split(" "));
+        for (const node of document.querySelectorAll(".node")) {
+          node.classList.toggle("on", active.has(node.id));
+        }
+        for (const path of document.querySelectorAll("[data-edge]")) {
+          const [from, to] = path.dataset.edge.split(" ");
+          path.classList.toggle("on", active.has(from) && active.has(to));
+        }
+        const total = document.querySelectorAll(".output.on").length;
+        document.getElementById("count").textContent = total + " of 3 builds";
+        document.getElementById("explanation").textContent = detail;
+        const tasks = selected[picker.value];
+        document.getElementById("tasks").textContent =
+          tasks === 1 ? "1 CI task selected." : tasks + " CI tasks selected.";
+      }
+      picker.addEventListener("change", showSelection);
+      showSelection();
+    </script>
+  </body>
+</html>

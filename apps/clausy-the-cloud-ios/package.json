@@ -1,0 +1,13 @@
+{
+  "name": "@vanessa/clausy-ios",
+  "private": true,
+  "scripts": {
+    "build": "../../scripts/ios.sh build ClausyTheCloud",
+    "test": "../../scripts/ios.sh test ClausyTheCloud",
+    "lint": "swiftlint --strict --config ../../.swiftlint.yml App/Sources Sources Tests"
+  },
+  "dependencies": {
+    "@vanessa/clausy-assets": "workspace:*",
+    "@vanessa/game-engine": "workspace:*"
+  }
+}

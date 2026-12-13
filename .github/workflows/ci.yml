@@ -1,0 +1,124 @@
+name: Game checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+  TURBO_SCOPE: ${{ github.event_name == 'pull_request' && '--affected' || '' }}
+
+jobs:
+  checks:
+    name: Lint & Format checks
+    runs-on: ubuntu-latest
+    outputs:
+      ios: ${{ steps.native.outputs.ios }}
+      publish: ${{ steps.pages.outputs.publish }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - &tools
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: ${{ runner.os == 'macOS' && 'node pnpm tuist swiftlint' || 'node pnpm' }}
+      - &install
+        run: pnpm install --frozen-lockfile
+
+      # Prefer the exact base commit. Only main publishes a new snapshot.
+      - &restore
+        id: turbo
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &cache-paths |
+            .turbo/cache
+            .turbo/tuist/Binaries
+            .turbo/tuist/SelectiveTests
+          key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ github.event.pull_request.base.sha || github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ runner.arch }}-
+      - name: Check formatting and web games
+        run: |
+          pnpm exec turbo run format:check ${{ env.TURBO_SCOPE }}
+          pnpm check:web ${{ env.TURBO_SCOPE }}
+      - &save
+        if: github.event_name == 'push' && steps.turbo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cache-paths
+          key: ${{ steps.turbo.outputs.cache-primary-key }}
+
+      - name: Check whether the PR needs a simulator
+        if: github.event_name == 'pull_request'
+        id: native
+        shell: bash
+        run: |
+          pnpm check:ios --affected --dry=json |
+            jq -r '"ios=\(any(.tasks[]; .package != "//" and .command != "<NONEXISTENT>"))"' >> "$GITHUB_OUTPUT"
+
+      - name: Check whether a web build changed
+        if: github.event_name == 'push'
+        id: pages
+        shell: bash
+        run: |
+          pnpm build:web --affected --dry=json |
+            jq -r '"publish=\(any(.tasks[]; .task == "build" and .command != "<NONEXISTENT>"))"' >> "$GITHUB_OUTPUT"
+
+      # A Pages artifact replaces the whole site. Include restored builds too.
+      - name: Assemble the site
+        if: steps.pages.outputs.publish == 'true'
+        run: |
+          for dir in apps/*-web; do
+            [[ -f "$dir/package.json" ]] || continue
+            app=${dir#apps/}
+            target="site/${app%-web}"
+            mkdir -p "$target"
+            cp -R "$dir/dist/." "$target/"
+          done
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: steps.pages.outputs.publish == 'true'
+        with:
+          path: site
+
+  ios:
+    name: iOS simulator
+    needs: checks
+    if: github.event_name == 'push' || needs.checks.outputs.ios == 'true'
+    runs-on: xcode-27
+    env:
+      TUIST_XDG_CACHE_HOME: ${{ github.workspace }}/.turbo
+      WARM_IOS_CACHE: ${{ github.event_name == 'push' }}
+    steps:
+      - *checkout
+      - *tools
+      - *install
+      - *restore
+      - name: Select the project’s Xcode version
+        run: |
+          sudo xcode-select --switch "/Applications/Xcode_$(cat .xcode-version).app"
+          xcodebuild -version
+      - name: Lint, build and test iOS
+        run: pnpm check:ios ${{ env.TURBO_SCOPE }}
+      - *save
+
+  deploy:
+    needs: checks
+    if: needs.checks.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

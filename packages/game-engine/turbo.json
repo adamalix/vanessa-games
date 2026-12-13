@@ -1,0 +1,13 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "dependsOn": ["//#prepare:ios"],
+      "env": ["IOS_SIMULATOR", "TUIST_TEST_SELECTIVE_TESTING"]
+    },
+    "lint": {
+      "dependsOn": [],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.swiftlint.yml"]
+    }
+  }
+}
