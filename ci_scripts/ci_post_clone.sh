@@ -9,3 +9,6 @@ mise trust -y
 mise install node pnpm tuist swiftlint
 mise exec -- pnpm install --frozen-lockfile
 CI=true mise exec -- pnpm exec turbo run generate:ios
+
+# Xcode Cloud's test-only workers restore build products without a checkout.
+./scripts/swiftlint.sh --check
