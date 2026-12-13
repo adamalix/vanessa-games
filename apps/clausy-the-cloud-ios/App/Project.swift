@@ -44,6 +44,7 @@ let project = Project(
                             "CFBundleIconName": "AppIcon"
                         ]
                     ],
+                    "ITSAppUsesNonExemptEncryption": false,
                     "LSApplicationCategoryType": "public.app-category.kids-games",
                     "UILaunchScreen": [
                         "UIColorName": "",
