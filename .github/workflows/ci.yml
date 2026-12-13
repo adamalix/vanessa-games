@@ -38,7 +38,10 @@ jobs:
         id: turbo
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .turbo/cache
+          path: &cache-paths |
+            .turbo/cache
+            .turbo/tuist/Binaries
+            .turbo/tuist/SelectiveTests
           key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ github.event.pull_request.base.sha || github.sha }}
           restore-keys: turbo-${{ runner.os }}-${{ runner.arch }}-
       - name: Check formatting and web games
@@ -49,7 +52,7 @@ jobs:
         if: github.event_name == 'push' && steps.turbo.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .turbo/cache
+          path: *cache-paths
           key: ${{ steps.turbo.outputs.cache-primary-key }}
 
       - name: Check whether the PR needs a simulator
@@ -89,6 +92,9 @@ jobs:
     needs: checks
     if: github.event_name == 'push' || needs.checks.outputs.ios == 'true'
     runs-on: xcode-27
+    env:
+      TUIST_XDG_CACHE_HOME: ${{ github.workspace }}/.turbo
+      WARM_IOS_CACHE: ${{ github.event_name == 'push' }}
     steps:
       - *checkout
       - *tools

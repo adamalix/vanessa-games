@@ -481,7 +481,7 @@
             <div class="node" id="engine">
               Shared engine<small>SharedGame<wbr />Engine</small>
             </div>
-            <div class="node" id="generate">Tuist workspace<small>generate:ios</small></div>
+            <div class="node" id="generate">Tuist setup<small>prepare:ios</small></div>
             <div class="node output" id="ios">
               Clausy · iOS<small>@vanessa/<wbr />clausy-ios</small>
             </div>
@@ -493,7 +493,7 @@
         <figcaption>
           <strong id="tasks"></strong> Turbo follows package dependencies and the root files
           declared as task inputs. The highlighted builds are selected before cache lookup. A cache
-          hit restores the result. Tuist always generates a fresh workspace when selected.
+          hit restores the result. Native builds and tests can also reuse Tuist’s cached modules.
         </figcaption>
       </figure>
       <section id="changes">
@@ -631,9 +631,9 @@
           <div>
             <h3>Native builds</h3>
             <p>
-              Turbo saves the simulator app and the results of lint and tests. Hosted tests re-sign
-              the app, so Xcode builds their copy in a separate directory. Test schemes take turns
-              using the simulator. The 21 reference snapshots run locally and stay out of CI.
+              On a Turbo miss, Tuist reuses simulator modules and skips test targets whose hashes
+              already passed. Main saves both caches on GitHub. PRs build any missing dependencies
+              from source. The 21 reference snapshots run locally and stay out of CI.
             </p>
           </div>
           <div>
@@ -666,10 +666,10 @@
         <h2>How the graph was checked</h2>
         <p>
           Turbo 2.11.14 found three apps and two shared packages. A warm local run reused seven web
-          tasks, five native tasks and formatting. Only workspace generation ran again. In a
-          separate checkout, each listed file was changed individually. A Clausy web edit selected
-          four web tasks with an empty cache and reused all four on a repeat run. The diagram
-          records those observations.
+          tasks, five native tasks and formatting. Only Tuist setup ran again. In a separate
+          checkout, each listed file was changed individually. A Clausy web edit selected four web
+          tasks with an empty cache and reused all four on a repeat run. The diagram records those
+          observations.
         </p>
         <details>
           <summary>Reproduce the graph and checks</summary>
@@ -710,7 +710,7 @@ tuist graph --no-open --format dot</pre>
       const scenarios = {
         all: [
           "ts assets engine generate rainbow web ios",
-          "Both Vite builds can run alongside workspace generation. The iOS build waits for Tuist.",
+          "Both Vite builds can run alongside Tuist setup. The iOS build reuses cached simulator modules.",
         ],
         assets: [
           "assets generate web ios",
@@ -725,7 +725,7 @@ tuist graph --no-open --format dot</pre>
         vite: ["ts rainbow web", "Both Vite builds import the same configuration helper."],
         engine: [
           "engine generate ios",
-          "The clock reaches Clausy through the shared engine. Both native test schemes run.",
+          "The clock reaches Clausy through the shared engine. Both native test schemes are selected.",
         ],
         game: [
           "generate ios",
@@ -745,7 +745,7 @@ tuist graph --no-open --format dot</pre>
         ],
         docs: ["", "The root README affects no build. CI still checks formatting."],
       };
-      // Counts include executable tasks only, including formatting and workspace generation.
+      // Counts include executable tasks only, including formatting and Tuist setup.
       const selected = {
         all: 14,
         assets: 7,

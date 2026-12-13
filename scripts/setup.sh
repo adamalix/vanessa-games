@@ -15,5 +15,5 @@ if [[ -d .git ]]; then
 fi
 
 if [[ "$(uname -s)" == Darwin ]]; then
-    mise exec -- pnpm exec turbo run generate:ios
+    WARM_IOS_CACHE=true mise exec -- pnpm exec turbo run generate:ios
 fi

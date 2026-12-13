@@ -39,7 +39,13 @@ Install and activate [mise](https://mise.jdx.dev/), then run `./scripts/setup.sh
 | `pnpm typecheck`                                        | TypeScript in each web game                                      |
 | `pnpm exec turbo run format:check`                      | Repository formatting                                            |
 
-Run `pnpm check:web` or `pnpm check:ios` for a platform’s checks. Append `--affected` to limit work to changes against the base branch, `--dry=json` to inspect the plan, or `--force` to rerun cached tasks.
+Run `pnpm check:web` or `pnpm check:ios` for a platform’s checks. Append `--affected` to limit work to changes against the base branch, `--dry=json` to inspect the plan, or `--force` to bypass Turbo’s cache.
+
+### iOS caching
+
+Turbo selects game and engine tasks. When a test task runs, [Tuist selective testing](https://tuist.dev/en/docs/guides/features/selective-testing/generated-xcode-project) skips test targets whose code and dependencies already passed. Run `TUIST_TEST_SELECTIVE_TESTING=false pnpm check:ios --force` to rerun every native test.
+
+Setup and pushes to main warm [Tuist’s module cache](https://tuist.dev/en/docs/guides/features/cache/module-cache) for the simulator. Run `WARM_IOS_CACHE=true pnpm exec turbo run generate:ios` to refresh it locally. Simulator builds and tests use matching binaries and compile missing modules from source. Xcode editing and archives use the full source workspace.
 
 ## Adding a game
 
@@ -55,6 +61,6 @@ Regenerate Xcode with `pnpm exec turbo run generate:ios` after changing targets,
 
 - **Main** runs the full graph and saves successful Turbo results separately for Linux and macOS. When a web build changes, Pages publishes both games from their built or restored `dist/` directories at their existing URLs.
 - **Pull requests** restore the main cache and run only `--affected` tasks. A missing cache entry for an unchanged game never adds work. A Linux dry run decides whether to start an Xcode runner. A change to Clausy’s sprite checks both Clausy apps. A change to Rainbow stays on Linux.
-- **iOS** generates the workspace once when a build or test needs it. Turbo caches the simulator app, lint and test results. Test schemes take turns using the simulator. CI excludes local snapshots. The default simulator is iPhone 18 Pro. Set `IOS_SIMULATOR` to choose another.
+- **iOS** runs on GitHub’s hosted `xcode-27` runner. Main saves Tuist’s module binaries and successful test hashes alongside Turbo results in GitHub Actions. PRs read those caches without warming unrelated modules. Native commands take turns updating the workspace. CI excludes local snapshots. Set `IOS_SIMULATOR` to override the default iPhone 18 Pro.
 
 For App Store distribution, archive the `ClausyTheCloud` scheme in Xcode. Point Xcode Cloud at the root `VanessaGames.xcworkspace`. Include the iOS app, engine, shared assets, Tuist manifests, `ci_scripts/`, `scripts/` and root tool and dependency files in its start conditions.

@@ -2,8 +2,8 @@
   "extends": ["//"],
   "tasks": {
     "test": {
-      "dependsOn": ["//#generate:ios"],
-      "env": ["IOS_SIMULATOR"]
+      "dependsOn": ["//#prepare:ios"],
+      "env": ["IOS_SIMULATOR", "TUIST_TEST_SELECTIVE_TESTING"]
     },
     "lint": {
       "dependsOn": [],
