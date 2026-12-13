@@ -1,19 +1,7 @@
 # Vanessa Games
 
-## Project map
+- `apps/<game>-web/` — React and TypeScript games.
+- `apps/<game>-ios/` — Swift game packages, Tuist apps and simulator tests.
+- `packages/` — shared game assets and the Swift engine.
 
-- `apps/<game>/src/` — React and TypeScript web games.
-- `VanessaGames/Games/` — SwiftUI games and their tests.
-- `VanessaGames/Shared/` — shared game engine and assets.
-- `VanessaGames/Project.swift` — Tuist targets and schemes.
-
-## Build from the repo root
-
-**Web** — `pnpm build`
-
-**iOS simulator**
-
-```sh
-tuist xcodebuild build -workspace VanessaGames/VanessaGames.xcworkspace \
-  -scheme ClausyTheCloud -destination 'generic/platform=iOS Simulator'
-```
+From the repo root, run `pnpm build:web` for web games or `pnpm build:ios` for the iOS simulator. `pnpm build` builds both on a Mac with Xcode 27.

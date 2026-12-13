@@ -2,7 +2,11 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-mise install
+if [[ "$(uname -s)" == Darwin ]]; then
+    mise install
+else
+    mise install node pnpm pre-commit
+fi
 mise exec -- pnpm install --frozen-lockfile
 
 # Linked worktrees share the original checkout's Git hooks.
@@ -11,6 +15,5 @@ if [[ -d .git ]]; then
 fi
 
 if [[ "$(uname -s)" == Darwin ]]; then
-    mise exec -- tuist install --path VanessaGames
-    mise exec -- tuist generate --path VanessaGames --no-open
+    mise exec -- pnpm exec turbo run generate:ios
 fi

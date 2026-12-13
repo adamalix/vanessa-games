@@ -2,25 +2,29 @@
   "name": "vanessa-games",
   "version": "0.0.0",
   "private": true,
-  "workspaces": [
-    "apps/*"
-  ],
   "type": "module",
   "scripts": {
+    "build": "turbo run build",
+    "build:web": "turbo run build --filter=\"./apps/*-web\"",
+    "build:ios": "turbo run build --filter=\"./apps/*-ios\"",
+    "check:ios": "turbo run lint build test --filter=\"{./apps/*-ios}...\"",
+    "generate:ios": "tuist install && tuist generate --no-open",
+    "dev": "turbo run dev",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "lint:fix": "oxlint --deny-warnings --fix",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "typecheck": "pnpm -r exec tsc --noEmit",
-    "lint": "oxlint --deny-warnings",
-    "lint:fix": "oxlint --deny-warnings --fix",
-    "build": "pnpm -r run build"
+    "check:web": "turbo run lint typecheck test build --filter=\"./apps/*-web\""
   },
   "devDependencies": {
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
-    "typescript": "^7.0.2"
+    "turbo": "2.11.14",
+    "vite": "catalog:"
   },
   "packageManager": "pnpm@12.29.0"
 }

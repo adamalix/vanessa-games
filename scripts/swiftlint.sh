@@ -1,10 +1,12 @@
 #!/bin/bash
+set -euo pipefail
 
-# Get the directory where this script is located
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# Get the repository root (parent of scripts directory)
-REPO_ROOT="$(dirname "$SCRIPT_DIR")"
-# SwiftLint config is in VanessaGames subdirectory
-VANESSA_DIR="$REPO_ROOT/VanessaGames"
-
-cd "$VANESSA_DIR" && $HOME/.local/bin/mise exec -- swiftlint --fix && $HOME/.local/bin/mise exec -- swiftlint --strict
+cd "$(dirname "$0")/.."
+if [[ "${1:-}" != --check ]]; then
+    sources=(packages/*/Sources packages/*/Tests/*Tests)
+    for app in apps/*-ios/App; do
+        sources+=("$app/Sources" "${app%/App}/Sources" "${app%/App}/Tests")
+    done
+    mise exec -- swiftlint --fix "${sources[@]}"
+fi
+mise exec -- pnpm lint --filter='{./apps/*-ios}...'

@@ -672,7 +672,7 @@ let flowerColor = random.element(from: availableColors)
 
 **Snapshot Files Generated:**
 
-All snapshots stored in `VanessaGames/Games/ClausyTheCloud/Tests/__Snapshots__/ContentViewSnapshotTests/`:
+All snapshots stored in `apps/clausy-the-cloud-ios/Tests/SnapshotTests/__Snapshots__/ContentViewSnapshotTests/`:
 
 - Device-specific: 6 files covering iPhone and iPad variants
 - Game states: 4 files covering different gameplay scenarios
